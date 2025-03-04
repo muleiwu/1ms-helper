@@ -4,7 +4,6 @@ import (
 	"code.rocketnine.space/tslocum/cview"
 	"fmt"
 	"github.com/gdamore/tcell/v2"
-	"github.com/rivo/tview"
 	"mliev.com/1ms-helper/config"
 	"os"
 	"strconv"
@@ -16,7 +15,7 @@ func mainPage(app *cview.Application, pages *cview.Panels) cview.Primitive {
 
 	list.SetBorder(true)
 	list.SetTitle("主菜单")
-	list.SetTitleAlign(tview.AlignLeft)
+	list.SetTitleAlign(cview.AlignLeft)
 
 	for i := 0; i < len(config.MenuConfig); i++ {
 		item := cview.NewListItem(config.MenuConfig[i].Item)
