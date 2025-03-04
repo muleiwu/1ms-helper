@@ -3,7 +3,6 @@ package View
 import (
 	"code.rocketnine.space/tslocum/cview"
 	"fmt"
-	"github.com/rivo/tview"
 )
 
 type Login1MsPage struct{}
@@ -21,7 +20,7 @@ func (receiver Login1MsPage) Get(app *cview.Application, pages *cview.Panels) cv
 
 	// 组合布局
 	flex := cview.NewFlex()
-	flex.SetDirection(tview.FlexRow)
+	flex.SetDirection(cview.FlexRow)
 	flex.AddItem(headerView, 1, 0, true)
 	flex.AddItem(bodyView, 0, 1, false)
 	return flex
