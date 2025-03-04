@@ -2,6 +2,7 @@ package View
 
 import (
 	"fmt"
+	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 )
 
@@ -16,7 +17,7 @@ func (receiver LogPage) Get(app *tview.Application, pages *tview.Pages) tview.Pr
 	// 添加返回按钮
 	button := tview.NewButton("返回主菜单").SetSelectedFunc(func() {
 		pages.SwitchToPage("main")
-	})
+	}).SetTitleColor(tcell.ColorWhite).SetTitle("返回主菜单")
 	button.SetBorder(true).SetTitle("操作")
 
 	// 组合布局
