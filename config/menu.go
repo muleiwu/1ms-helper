@@ -16,14 +16,14 @@ type MenuItem struct {
 var MenuConfig = []MenuItem{
 	{
 		Name:     "ServicePage",
-		Item:     "启动服务",
-		Desc:     "进入服务管理界面",
+		Item:     "登录毫秒镜像",
+		Desc:     "将引导您配置Docker登录到毫秒镜像，降低您的配置难度",
 		Function: View.ServicePage{}.Get,
 	},
 	{
 		Name:     "LogPage",
-		Item:     "查看日志",
-		Desc:     "显示实时日志",
+		Item:     "检查网络",
+		Desc:     "将用于检查您的网络与毫秒镜像的连接情况",
 		Function: View.LogPage{}.Get,
 	},
 }
