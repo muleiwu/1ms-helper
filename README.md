@@ -7,6 +7,10 @@
 - **Service Management**: Start and manage services.
 - **Log Viewer**: View real-time logs.
 
+## Requirements 
+
+- https://code.rocket9labs.com/tslocum/cview
+
 ## Installation
 
 1. Clone the repository:
@@ -27,3 +31,4 @@
 Run the application:
 ```sh
 go run main.go
+```
