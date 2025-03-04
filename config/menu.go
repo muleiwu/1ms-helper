@@ -1,7 +1,7 @@
 package config
 
 import (
-	"github.com/rivo/tview"
+	"code.rocketnine.space/tslocum/cview"
 	"mliev.com/1ms-helper/app/View"
 )
 
@@ -9,16 +9,16 @@ type MenuItem struct {
 	Name     string
 	Item     string
 	Desc     string
-	Function func(app *tview.Application, pages *tview.Pages) tview.Primitive
+	Function func(app *cview.Application, pages *cview.Panels) cview.Primitive
 }
 
 // 初始化一个数组,并赋值
 var MenuConfig = []MenuItem{
 	{
-		Name:     "ServicePage",
+		Name:     "Login1MsPage",
 		Item:     "登录毫秒镜像",
 		Desc:     "将引导您配置Docker登录到毫秒镜像，降低您的配置难度",
-		Function: View.ServicePage{}.Get,
+		Function: View.Login1MsPage{}.Get,
 	},
 	{
 		Name:     "LogPage",

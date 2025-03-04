@@ -1,7 +1,9 @@
 package View
 
-import "github.com/rivo/tview"
+import (
+	"code.rocketnine.space/tslocum/cview"
+)
 
 type View interface {
-	Get(app *tview.Application, pages *tview.Pages) tview.Primitive
+	Get(app *cview.Application, pages *cview.Panels) cview.Primitive
 }

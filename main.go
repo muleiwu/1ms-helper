@@ -1,6 +1,7 @@
 package main
 
 import (
+	"code.rocketnine.space/tslocum/cview"
 	"fmt"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
@@ -9,39 +10,53 @@ import (
 	"strconv"
 )
 
-func mainPage(app *tview.Application, pages *tview.Pages) tview.Primitive {
-	list := tview.NewList()
-	list.SetBorder(true).SetTitle("主菜单").SetTitleAlign(tview.AlignLeft)
+func mainPage(app *cview.Application, pages *cview.Panels) cview.Primitive {
+	list := cview.NewList()
+	list.Clear()
+
+	list.SetBorder(true)
+	list.SetTitle("主菜单")
+	list.SetTitleAlign(tview.AlignLeft)
 
 	for i := 0; i < len(config.MenuConfig); i++ {
-		list.AddItem(config.MenuConfig[i].Item, config.MenuConfig[i].Desc, rune('1'+i), func() {
-			pages.SwitchToPage(config.MenuConfig[i].Name) // 跳转到日志页面
+		item := cview.NewListItem(config.MenuConfig[i].Item)
+		item.SetSecondaryText(config.MenuConfig[i].Desc)
+		item.SetShortcut(rune('1' + 1))
+		item.SetSelectedFunc(func() {
+			pages.SetCurrentPanel(config.MenuConfig[i].Name)
 		})
+		list.AddItem(item)
 	}
-	list.AddItem("退出程序", "按 q 退出", 'q', func() {
+
+	item := cview.NewListItem("退出程序")
+	item.SetSecondaryText("按 q 退出")
+	item.SetShortcut(rune('q'))
+	item.SetSelectedFunc(func() {
 		app.Stop()
 	})
+	list.AddItem(item)
 	return list
 }
 
 func application(index int) {
-	app := tview.NewApplication()
-	pages := tview.NewPages() // 多页面管理器
+	app := cview.NewApplication()
+	defer app.HandlePanic()
+	pages := cview.NewPanels() // 多页面管理器
 
 	main := mainPage(app, pages)
-	pages.AddPage("main", main, true, true)
 
+	pages.AddPanel("main", main, true, true)
 	for i := 0; i < len(config.MenuConfig); i++ {
-		f := func() tview.Primitive {
+		f := func() cview.Primitive {
 			return config.MenuConfig[i].Function(app, pages)
 		}
-		pages.AddPage(config.MenuConfig[i].Name, f(), true, false)
+		pages.AddPanel(config.MenuConfig[i].Name, f(), true, false)
 	}
 
 	// 全局快捷键：按 ESC 返回主菜单
 	app.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		if event.Key() == tcell.KeyESC {
-			pages.SwitchToPage("main")
+			pages.SetCurrentPanel("main")
 		}
 		return event
 	})
@@ -53,9 +68,12 @@ func application(index int) {
 	}
 
 	//fmt.Println(initialPage)
-	pages.SwitchToPage(initialPage)
+	pages.SetCurrentPanel(initialPage)
 
-	if err := app.SetRoot(pages, true).EnableMouse(true).Run(); err != nil {
+	app.SetRoot(pages, true)
+	app.EnableMouse(false)
+
+	if err := app.Run(); err != nil {
 		panic(err)
 	}
 
