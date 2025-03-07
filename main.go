@@ -58,6 +58,7 @@ func application(index int) {
 	app.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		if event.Key() == tcell.KeyESC {
 			pages.SetCurrentPanel("main")
+			app.SetFocus(pages)
 		}
 		return event
 	})

@@ -27,14 +27,15 @@ func (receiver CheckNetWorkPage) Get(app *cview.Application, pages *cview.Panels
 	textView.SetRegions(true)
 	textView.SetWordWrap(true)
 	textView.SetChangedFunc(func() {
-		app.Draw()
+		if textView.HasFocus() {
+			app.Draw()
+		}
 	})
 
 	go func() {
 		GetAllDevs(textView)
 	}()
 	textView.ScrollToEnd()
-
 	// 添加返回按钮
 	button := cview.NewButton("返回主菜单")
 	button.SetSelectedFunc(func() {
@@ -48,8 +49,8 @@ func (receiver CheckNetWorkPage) Get(app *cview.Application, pages *cview.Panels
 	// 组合布局
 	flex := cview.NewFlex()
 	flex.SetDirection(cview.FlexRow)
-	flex.AddItem(textView, 0, 1, false)
-	//flex.AddItem(button, 1, 0, true)
+	flex.AddItem(textView, 0, 1, true)
+	flex.AddItem(button, 1, 0, false)
 	return flex
 }
 
