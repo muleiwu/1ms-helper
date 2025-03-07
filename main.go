@@ -3,7 +3,6 @@ package main
 import (
 	"code.rocketnine.space/tslocum/cview"
 	"fmt"
-	"github.com/gdamore/tcell/v2"
 	"mliev.com/1ms-helper/config"
 	"os"
 	"strconv"
@@ -38,6 +37,8 @@ func mainPage(app *cview.Application, pages *cview.Panels) cview.Primitive {
 }
 
 func application(index int) {
+	fmt.Println(index)
+
 	app := cview.NewApplication()
 	defer app.HandlePanic()
 	pages := cview.NewPanels() // 多页面管理器
@@ -53,12 +54,12 @@ func application(index int) {
 	}
 
 	// 全局快捷键：按 ESC 返回主菜单
-	app.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
-		if event.Key() == tcell.KeyESC {
-			pages.SetCurrentPanel("main")
-		}
-		return event
-	})
+	//app.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
+	//	if event.Key() == tcell.KeyESC {
+	//		pages.SetCurrentPanel("main")
+	//	}
+	//	return event
+	//})
 
 	// 根据 index 参数设置初始显示的页面
 	initialPage := "main"
@@ -66,11 +67,11 @@ func application(index int) {
 		initialPage = config.MenuConfig[index-1].Name
 	}
 
-	//fmt.Println(initialPage)
+	fmt.Println(initialPage)
 	pages.SetCurrentPanel(initialPage)
 
 	app.SetRoot(pages, true)
-	app.EnableMouse(false)
+	app.EnableMouse(true)
 
 	if err := app.Run(); err != nil {
 		panic(err)

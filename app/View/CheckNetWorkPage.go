@@ -23,6 +23,12 @@ func (receiver CheckNetWorkPage) Get(app *cview.Application, pages *cview.Panels
 	textView := cview.NewTextView()
 	textView.SetTitle("实时日志")
 	textView.SetBorder(true)
+	textView.SetDynamicColors(true)
+	textView.SetRegions(true)
+	textView.SetWordWrap(true)
+	//textView.SetChangedFunc(func() {
+	//	app.Draw()
+	//})
 
 	GetAllDevs(textView)
 
@@ -40,7 +46,7 @@ func (receiver CheckNetWorkPage) Get(app *cview.Application, pages *cview.Panels
 	flex := cview.NewFlex()
 	flex.SetDirection(cview.FlexRow)
 	flex.AddItem(textView, 0, 1, false)
-	flex.AddItem(button, 1, 0, true)
+	//flex.AddItem(button, 1, 0, true)
 	return flex
 }
 
@@ -51,7 +57,7 @@ func GetAllDevs(textView *cview.TextView) {
 		log.Fatal(err)
 	}
 	//打印设备信息
-	fmt.Println("找到的Devices 信息：")
+	fmt.Fprintln(textView, "找到的Devices 信息：")
 	for _, device := range devices {
 		fmt.Fprintln(textView, "\n名字：", device.Name)
 		fmt.Fprintln(textView, "描述信息：", device.Description)
