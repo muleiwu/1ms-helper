@@ -24,6 +24,6 @@ var MenuConfig = []MenuItem{
 		Name:     "LogPage",
 		Item:     "检查网络",
 		Desc:     "将用于检查您的网络与毫秒镜像的连接情况",
-		Function: View.LogPage{}.Get,
+		Function: View.CheckNetWorkPage{}.Get,
 	},
 }

@@ -10,6 +10,7 @@
 ## Requirements 
 
 - https://code.rocket9labs.com/tslocum/cview
+- github.com/google/gopacket
 
 ## Installation
 
