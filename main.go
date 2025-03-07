@@ -3,6 +3,7 @@ package main
 import (
 	"code.rocketnine.space/tslocum/cview"
 	"fmt"
+	"github.com/gdamore/tcell/v2"
 	"mliev.com/1ms-helper/config"
 	"os"
 	"strconv"
@@ -54,12 +55,12 @@ func application(index int) {
 	}
 
 	// 全局快捷键：按 ESC 返回主菜单
-	//app.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
-	//	if event.Key() == tcell.KeyESC {
-	//		pages.SetCurrentPanel("main")
-	//	}
-	//	return event
-	//})
+	app.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
+		if event.Key() == tcell.KeyESC {
+			pages.SetCurrentPanel("main")
+		}
+		return event
+	})
 
 	// 根据 index 参数设置初始显示的页面
 	initialPage := "main"

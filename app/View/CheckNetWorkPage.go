@@ -26,11 +26,14 @@ func (receiver CheckNetWorkPage) Get(app *cview.Application, pages *cview.Panels
 	textView.SetDynamicColors(true)
 	textView.SetRegions(true)
 	textView.SetWordWrap(true)
-	//textView.SetChangedFunc(func() {
-	//	app.Draw()
-	//})
+	textView.SetChangedFunc(func() {
+		app.Draw()
+	})
 
-	GetAllDevs(textView)
+	go func() {
+		GetAllDevs(textView)
+	}()
+	textView.ScrollToEnd()
 
 	// 添加返回按钮
 	button := cview.NewButton("返回主菜单")
@@ -68,7 +71,6 @@ func GetAllDevs(textView *cview.TextView) {
 			fmt.Fprintln(textView, "- 广播地址为：", address.Broadaddr)
 			fmt.Fprintln(textView, "- P2P地址为：", address.P2P)
 		}
-
 	}
 }
 
