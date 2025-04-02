@@ -16,6 +16,11 @@ import (
 	"runtime"
 )
 
+const (
+	APIEndpoint = "https://1ms.run/openapi/v1/auth/token"
+	DockerIOURL = "https://index.docker.io/v1/"
+)
+
 type ConfigAccount struct {
 }
 
@@ -33,22 +38,17 @@ func (receiver ConfigAccount) GetLong() string {
 
 func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
 	color.Info.Println(receiver.GetUse())
-
 	question := Lib.Ask{}.ConfirmationQuestion("<warn>您确认已经在毫秒镜像注册账号? 默认:n [y/n] </>", false)
-
-	if question == false {
+	if !question {
 		color.Error.Println("请先注册账号，网址：https://1ms.run")
 		os.Exit(1)
 	}
-
 	account := Lib.Ask{}.Question("请输入您的账号: ", "")
-
 	password := Lib.Ask{}.Question("请输入您的密码: ", "")
 	if account == "" || password == "" {
 		color.Error.Println("账号或密码不能为空")
 		os.Exit(1)
 	}
-
 	err := receiver.testLogin(account, password)
 	if err != nil {
 		color.Error.Println(err.Error())
@@ -57,59 +57,45 @@ func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
 }
 
 func (receiver ConfigAccount) testLogin(account, password string) error {
-	client := &http.Client{}
-
-	// Create the request
-	req, err := http.NewRequest("GET", "https://1ms.run/openapi/v1/auth/token", nil)
-	if err != nil {
-		return fmt.Errorf("request creation failed: %v", err)
+	client := &http.Client{
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: false},
+		},
 	}
-
-	// Set Basic Auth header
+	req, err := http.NewRequest("GET", APIEndpoint, nil)
+	if err != nil {
+		return fmt.Errorf("请求创建失败: %v", err)
+	}
 	auth := account + ":" + password
 	basicAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte(auth))
 	req.Header.Add("Authorization", basicAuth)
-
-	// Add query parameters
 	q := req.URL.Query()
 	q.Add("account", account)
 	req.URL.RawQuery = q.Encode()
 
-	// Skip SSL verification (equivalent to verify => false in Guzzle)
-	// Note: This is insecure and should only be used for testing
-	// In production, you should properly handle certificates
-	transport := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: false},
-	}
-	client.Transport = transport
-
-	// Make the request
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("request failed: %v", err)
+		return fmt.Errorf("请求失败: %v", err)
 	}
 	defer resp.Body.Close()
 
-	// Read response body
 	body, err := ioutil.ReadAll(resp.Body)
 	if err != nil {
-		return fmt.Errorf("failed to read response body: %v", err)
+		return fmt.Errorf("读取响应体失败: %v", err)
 	}
 
-	// Check status code
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("request failed with status %d: %s", resp.StatusCode, string(body))
+		return fmt.Errorf("请求失败，状态码 %d: %s", resp.StatusCode, string(body))
 	}
 
-	// Parse JSON response
 	var result map[string]any
 	if err := json.Unmarshal(body, &result); err != nil {
-		return fmt.Errorf("failed to parse JSON response: %v", err)
+		return fmt.Errorf("解析JSON响应失败: %v", err)
 	}
 
-	// Check for token
-	if token, ok := result["token"].(string); !ok || token == "" {
-		return fmt.Errorf("login failed")
+	token, ok := result["token"].(string)
+	if !ok || token == "" {
+		return errors.New("登录失败")
 	}
 
 	config, err := receiver.readConfig()
@@ -119,12 +105,10 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 
 	auths, is := config["auths"].(map[string]any)
 	if !is {
-		//return errors.New("无法将 auths 转换为 map[string]any")
 		auths = map[string]any{}
 	}
 
-	_, is = auths["https://index.docker.io/v1/"]
-
+	_, is = auths[DockerIOURL]
 	if is {
 		color.Warn.Println("已经配置过 docker.io 的账号")
 	} else {
@@ -132,52 +116,6 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 	}
 
 	color.Info.Println("是否将 docker.io 的账号位置配置成毫秒镜像的账号?")
-	color.Info.Println("为什么这么做? 见: https://www.mliev.com/docs/1ms.run/docker-login/linux#%E8%BF%9B%E9%98%B6%E6%95%99%E7%A8%8B")
-	color.Info.Println("能在无前缀时候走VIP加速通道！！！")
-
-	is = Lib.Ask{}.ConfirmationQuestion("强烈建议输入y，默认:n [y/n] ", false)
-	if is {
-		config = receiver.addAccountConfig(account, password, "https://index.docker.io/v1/", config)
-	}
-
-	is = Lib.Ask{}.ConfirmationQuestion("是否加速 ghcr.io ？默认:y [y/n] ", true)
-	if is {
-		color.Info.Println("使用方法：将【ghcr.io】替换成【ghcr.1ms.run】")
-		config = receiver.addAccountConfig(account, password, "ghcr.1ms.run", config)
-	}
-
-	is = Lib.Ask{}.ConfirmationQuestion("是否加速 gcr.io ？默认:y [y/n] ", true)
-	if is {
-		color.Info.Println("使用方法：将【gcr.io】替换成【gcr.1ms.run】")
-		config = receiver.addAccountConfig(account, password, "gcr.1ms.run", config)
-	}
-
-	is = Lib.Ask{}.ConfirmationQuestion("是否加速 registry.k8s.io ？默认:y [y/n] ", true)
-	if is {
-		color.Info.Println("使用方法：将【registry.k8s.io】替换成【k8s.1ms.run】")
-		config = receiver.addAccountConfig(account, password, "k8s.1ms.run", config)
-	}
-
-	_, is = auths["docker.1ms.run"]
-
-	if is {
-		color.Warn.Println("已经配置过毫秒镜像的账号!!!")
-		is = Lib.Ask{}.ConfirmationQuestion("是否覆盖账号配置，默认:y [y/n] ", true)
-		if is {
-			config = receiver.addAccountConfig(account, password, "docker.1ms.run", config)
-		}
-
-	} else {
-		config = receiver.addAccountConfig(account, password, "docker.1ms.run", config)
-	}
-
-	err = receiver.writeConfig(config)
-	if err != nil {
-		color.Error.Println(err.Error())
-		os.Exit(1)
-	}
-
-	color.Success.Println("账号配置成功")
 	return nil
 }
 
