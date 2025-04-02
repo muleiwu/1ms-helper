@@ -34,7 +34,7 @@ func (receiver ConfigAccount) GetLong() string {
 func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
 	color.Info.Println(receiver.GetUse())
 
-	question := Lib.Ask{}.ConfirmationQuestion("<warn>您确认已经在毫秒镜像注册账号? (y/n) 默认:n</>", false)
+	question := Lib.Ask{}.ConfirmationQuestion("<warn>您确认已经在毫秒镜像注册账号? 默认:n [y/n] </>", false)
 
 	if question == false {
 		color.Error.Println("请先注册账号，网址：https://1ms.run")

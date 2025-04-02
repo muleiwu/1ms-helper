@@ -33,3 +33,8 @@ Run the application:
 ```sh
 go run main.go
 ```
+
+## 打包 提示:删除上次打包的dist目录
+```shell
+goreleaser release --snapshot --clean
+```
