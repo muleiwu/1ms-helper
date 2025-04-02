@@ -102,7 +102,7 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 	}
 
 	// Parse JSON response
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(body, &result); err != nil {
 		return fmt.Errorf("failed to parse JSON response: %v", err)
 	}
@@ -117,9 +117,10 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 		return err
 	}
 
-	auths, is := config["auths"].(map[string]interface{})
+	auths, is := config["auths"].(map[string]any)
 	if !is {
-		return errors.New("无法将 auths 转换为 map[string]interface{}")
+		//return errors.New("无法将 auths 转换为 map[string]any")
+		auths = map[string]any{}
 	}
 
 	_, is = auths["https://index.docker.io/v1/"]
@@ -240,9 +241,11 @@ func (receiver ConfigAccount) readConfig() (map[string]any, error) {
 
 	// Go判断文件是否存在
 
+	var config map[string]any
+
 	// 判断文件是否存在
 	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return nil, fmt.Errorf("配置文件 %s 不存在", path)
+		return config, nil
 	} else if err != nil {
 		return nil, fmt.Errorf("无法访问配置文件 %s: %v", path, err)
 	}
@@ -262,7 +265,6 @@ func (receiver ConfigAccount) readConfig() (map[string]any, error) {
 	//        }
 	//    }
 	// 解析配置文件内容
-	var config map[string]any
 	if err := json.Unmarshal(data, &config); err != nil {
 		return nil, fmt.Errorf("解析配置文件失败: %v", err)
 	}
