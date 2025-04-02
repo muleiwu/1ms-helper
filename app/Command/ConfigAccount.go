@@ -1,7 +1,7 @@
 package Command
 
 import (
-	"fmt"
+	"github.com/gookit/color"
 	"github.com/spf13/cobra"
 )
 
@@ -21,5 +21,5 @@ func (receiver ConfigAccount) GetLong() string {
 }
 
 func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
-	fmt.Println(receiver.GetUse())
+	color.Info.Println(receiver.GetUse())
 }

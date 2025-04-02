@@ -3,6 +3,8 @@ package Command
 import (
 	"fmt"
 	"github.com/spf13/cobra"
+	"log"
+	"os/exec"
 )
 
 type Check struct {
@@ -21,5 +23,10 @@ func (receiver Check) GetLong() string {
 }
 
 func (receiver Check) Run(cmd *cobra.Command, args []string) {
-	fmt.Println(receiver.GetUse())
+	command := exec.Command("echo", "Hello from shell!")
+	out, err := command.Output()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("输出: %s\n", out)
 }

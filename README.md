@@ -9,6 +9,9 @@
 
 ## Requirements
 
+- [颜色组件库：github.com/gookit/color](github.com/gookit/color)
+- [控制台库：github.com/spf13/cobra](github.com/spf13/cobra)
+
 ## Installation
 
 1. Clone the repository:
