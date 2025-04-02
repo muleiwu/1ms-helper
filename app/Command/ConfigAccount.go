@@ -1,8 +1,19 @@
 package Command
 
 import (
+	"crypto/tls"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
+	"io/ioutil"
+	"mliev.com/1ms-helper/app/Lib"
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
 )
 
 type ConfigAccount struct {
@@ -22,4 +33,286 @@ func (receiver ConfigAccount) GetLong() string {
 
 func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
 	color.Info.Println(receiver.GetUse())
+
+	question := Lib.Ask{}.ConfirmationQuestion("<warn>您确认已经在毫秒镜像注册账号? (y/n) 默认:n</>", false)
+
+	if question == false {
+		color.Error.Println("请先注册账号，网址：https://1ms.run")
+		os.Exit(1)
+	}
+
+	account := Lib.Ask{}.Question("请输入您的账号: ", "")
+
+	password := Lib.Ask{}.Question("请输入您的密码: ", "")
+	if account == "" || password == "" {
+		color.Error.Println("账号或密码不能为空")
+		os.Exit(1)
+	}
+
+	err := receiver.testLogin(account, password)
+	if err != nil {
+		color.Error.Println(err.Error())
+		os.Exit(1)
+	}
+}
+
+func (receiver ConfigAccount) testLogin(account, password string) error {
+	client := &http.Client{}
+
+	// Create the request
+	req, err := http.NewRequest("GET", "https://1ms.run/openapi/v1/auth/token", nil)
+	if err != nil {
+		return fmt.Errorf("request creation failed: %v", err)
+	}
+
+	// Set Basic Auth header
+	auth := account + ":" + password
+	basicAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte(auth))
+	req.Header.Add("Authorization", basicAuth)
+
+	// Add query parameters
+	q := req.URL.Query()
+	q.Add("account", account)
+	req.URL.RawQuery = q.Encode()
+
+	// Skip SSL verification (equivalent to verify => false in Guzzle)
+	// Note: This is insecure and should only be used for testing
+	// In production, you should properly handle certificates
+	transport := &http.Transport{
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: false},
+	}
+	client.Transport = transport
+
+	// Make the request
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("request failed: %v", err)
+	}
+	defer resp.Body.Close()
+
+	// Read response body
+	body, err := ioutil.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("failed to read response body: %v", err)
+	}
+
+	// Check status code
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("request failed with status %d: %s", resp.StatusCode, string(body))
+	}
+
+	// Parse JSON response
+	var result map[string]interface{}
+	if err := json.Unmarshal(body, &result); err != nil {
+		return fmt.Errorf("failed to parse JSON response: %v", err)
+	}
+
+	// Check for token
+	if token, ok := result["token"].(string); !ok || token == "" {
+		return fmt.Errorf("login failed")
+	}
+
+	config, err := receiver.readConfig()
+	if err != nil {
+		return err
+	}
+
+	auths, is := config["auths"].(map[string]interface{})
+	if !is {
+		return errors.New("无法将 auths 转换为 map[string]interface{}")
+	}
+
+	_, is = auths["https://index.docker.io/v1/"]
+
+	if is {
+		color.Warn.Println("已经配置过 docker.io 的账号")
+	} else {
+		color.Warn.Println("未配置过 docker.io 的账号")
+	}
+
+	color.Info.Println("是否将 docker.io 的账号位置配置成毫秒镜像的账号?")
+	color.Info.Println("为什么这么做? 见: https://www.mliev.com/docs/1ms.run/docker-login/linux#%E8%BF%9B%E9%98%B6%E6%95%99%E7%A8%8B")
+	color.Info.Println("能在无前缀时候走VIP加速通道！！！")
+
+	is = Lib.Ask{}.ConfirmationQuestion("强烈建议输入y，默认:n [y/n] ", false)
+	if is {
+		config = receiver.addAccountConfig(account, password, "https://index.docker.io/v1/", config)
+	}
+
+	is = Lib.Ask{}.ConfirmationQuestion("是否加速 ghcr.io ？默认:y [y/n] ", true)
+	if is {
+		color.Info.Println("使用方法：将【ghcr.io】替换成【ghcr.1ms.run】")
+		config = receiver.addAccountConfig(account, password, "ghcr.1ms.run", config)
+	}
+
+	is = Lib.Ask{}.ConfirmationQuestion("是否加速 gcr.io ？默认:y [y/n] ", true)
+	if is {
+		color.Info.Println("使用方法：将【gcr.io】替换成【gcr.1ms.run】")
+		config = receiver.addAccountConfig(account, password, "gcr.1ms.run", config)
+	}
+
+	is = Lib.Ask{}.ConfirmationQuestion("是否加速 registry.k8s.io ？默认:y [y/n] ", true)
+	if is {
+		color.Info.Println("使用方法：将【registry.k8s.io】替换成【k8s.1ms.run】")
+		config = receiver.addAccountConfig(account, password, "k8s.1ms.run", config)
+	}
+
+	_, is = auths["docker.1ms.run"]
+
+	if is {
+		color.Warn.Println("已经配置过毫秒镜像的账号!!!")
+		is = Lib.Ask{}.ConfirmationQuestion("是否覆盖账号配置，默认:y [y/n] ", true)
+		if is {
+			config = receiver.addAccountConfig(account, password, "docker.1ms.run", config)
+		}
+
+	} else {
+		config = receiver.addAccountConfig(account, password, "docker.1ms.run", config)
+	}
+
+	err = receiver.writeConfig(config)
+	if err != nil {
+		color.Error.Println(err.Error())
+		os.Exit(1)
+	}
+
+	color.Success.Println("账号配置成功")
+	return nil
+}
+
+func (receiver ConfigAccount) addAccountConfig(account, password, key string, config map[string]any) map[string]any {
+	auth := base64.StdEncoding.EncodeToString([]byte(fmt.Sprintf("%s:%s", account, password)))
+
+	auths, ok := config["auths"].(map[string]any)
+
+	if !ok {
+		auths = map[string]any{}
+	}
+
+	auths[key] = map[string]any{
+		"auth": auth,
+	}
+
+	config["auths"] = auths
+
+	return config
+
+}
+
+func (receiver ConfigAccount) writeConfig(config map[string]any) error {
+	configFilePath, err := receiver.getConfigFilePath()
+	if err != nil {
+		return fmt.Errorf("获取配置文件路径失败: %s", err.Error())
+	}
+
+	if err := receiver.ensureDirectoryExists(configFilePath); err != nil {
+		return fmt.Errorf("创建目录失败: %s", err.Error())
+	}
+
+	data, err := json.MarshalIndent(config, "", "  ")
+	if err != nil {
+		return fmt.Errorf("序列化配置数据失败: %s", err.Error())
+	}
+
+	err = os.WriteFile(configFilePath, data, 0644)
+	if err != nil {
+		return fmt.Errorf("写入配置文件失败: %s", err.Error())
+	}
+
+	return nil
+}
+
+func (receiver ConfigAccount) ensureDirectoryExists(filePath string) error {
+	dir := filepath.Dir(filePath)
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (receiver ConfigAccount) readConfig() (map[string]any, error) {
+	path, err := receiver.getConfigFilePath()
+	if err != nil {
+		return nil, err
+	}
+
+	// Go判断文件是否存在
+
+	// 判断文件是否存在
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return nil, fmt.Errorf("配置文件 %s 不存在", path)
+	} else if err != nil {
+		return nil, fmt.Errorf("无法访问配置文件 %s: %v", path, err)
+	}
+
+	// 如果文件存在，继续读取文件内容
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("读取配置文件失败: %v", err)
+	}
+
+	//{
+	//        "docker.1ms.run": {
+	//            "auth": "=="
+	//        },
+	//        "https://index.docker.io/v1/": {
+	//            "auth": "=="
+	//        }
+	//    }
+	// 解析配置文件内容
+	var config map[string]any
+	if err := json.Unmarshal(data, &config); err != nil {
+		return nil, fmt.Errorf("解析配置文件失败: %v", err)
+	}
+
+	return config, nil
+
+}
+
+func (receiver ConfigAccount) getConfigFilePath() (string, error) {
+	switch runtime.GOOS {
+	case "windows":
+		return receiver.getWindowsConfigFilePath(), nil
+	case "darwin":
+		return receiver.getDarwinConfigFilePath(), nil
+	case "linux":
+		return receiver.getLinuxConfigFilePath(), nil
+	default:
+		return "", errors.New("unsupported OS")
+	}
+}
+
+func (receiver ConfigAccount) getWindowsConfigFilePath() string {
+	// 获取windows当前用户的主目录
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		panic(err)
+
+	}
+	// 拼接配置文件路径
+	return homeDir + "\\.docker\\config.json"
+}
+
+func (receiver ConfigAccount) getLinuxConfigFilePath() string {
+	// 获取当前用户的主目录
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		panic(err)
+	}
+
+	// 拼接配置文件路径
+	return homeDir + "/.docker/config.json"
+}
+
+func (receiver ConfigAccount) getDarwinConfigFilePath() string {
+	// 获取当前用户的主目录
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		panic(err)
+	}
+
+	// 拼接配置文件路径
+	return homeDir + "/.docker/config.json"
 }
