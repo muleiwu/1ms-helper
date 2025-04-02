@@ -12,12 +12,13 @@ type Cmd struct {
 
 var rootCmd = &cobra.Command{
 	Use:   "1ms-helper",
-	Short: "这个程序是毫秒镜像的助手工具",
-	Long: `这个程序是毫秒镜像的助手工具
-                可以帮助你快速的配置和使用毫秒镜像
-                ./1ms-helper config 配置镜像`,
+	Short: "这是毫秒镜像的助手工具",
+	Long: `这个工具能帮您快速完成 检查配置、配置账号、配置镜像等操作
+【检查配置】./1ms-helper check
+【配置账号】./1ms-helper config-account
+【配置镜像】./1ms-helper config-mirror`,
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("run hugo...")
+		cmd.Help()
 	},
 }
 
