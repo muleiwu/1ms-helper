@@ -1,8 +1,16 @@
 package Command
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/gookit/color"
 	"github.com/spf13/cobra"
+	"mliev.com/1ms-helper/app/Lib"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 )
 
 type ConfigMirror struct{}
@@ -20,5 +28,173 @@ func (receiver ConfigMirror) GetLong() string {
 }
 
 func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
-	fmt.Println(receiver.GetUse())
+
+	config, err := receiver.readConfig()
+
+	if err != nil {
+		config = map[string]any{}
+	}
+
+	registryMirrors, ok := config["registry-mirrors"].([]string)
+	if !ok {
+		registryMirrors = []string{}
+	}
+
+	mirrorURL := "https://docker.1ms.run"
+	if receiver.containsMirror(mirrorURL, registryMirrors) {
+		if registryMirrors[0] == mirrorURL {
+			color.Success.Println("您已经配置过毫秒镜像")
+			return
+		}
+
+		is := Lib.Ask{}.ConfirmationQuestion("检测到【毫秒镜像】不在首位，是否设置为首位加速？，默认:y [y/n] ", true)
+		if !is {
+			color.Warn.Println("配置已结束！！！")
+			return
+		}
+
+		registryMirrors = append([]string{mirrorURL}, receiver.removeMirror(mirrorURL, registryMirrors)...)
+		err := receiver.writeConfig(config)
+		if err != nil {
+			color.Error.Println("配置文件写入失败，" + err.Error())
+			return
+		}
+		color.Success.Println("配置完成")
+	} else {
+		registryMirrors = append([]string{mirrorURL}, registryMirrors...)
+		err := receiver.writeConfig(config)
+		if err != nil {
+			color.Error.Println("配置文件写入失败，" + err.Error())
+			return
+		}
+		color.Success.Println("配置完成")
+	}
+
+	is := Lib.Ask{}.ConfirmationQuestion("是否重新加载Docker配置文件（重启Docker）已便生效配置？，默认:n [y/n] ", true)
+
+	if !is {
+		color.Warn.Println("未重新加载启动Docker，请手动执行以下命令以便生效！！！")
+		color.Warn.Println("systemctl daemon-reload && systemctl restart docker")
+		return
+	}
+
+	color.Notice.Println("即将重新加载Docker配置，并且重启Docker")
+
+	color.Notice.Println("执行：systemctl daemon-reload ...")
+	receiver.Command("systemctl", "daemon-reload")
+	color.Notice.Println("执行：systemctl restart docker ...")
+	receiver.Command("systemctl", "restart", "docker")
+
+	color.Notice.Println("执行：docker info ...")
+	receiver.Command("docker", "info")
+}
+
+func (receiver ConfigMirror) Command(name string, arg ...string) {
+	command := exec.Command(name, arg...)
+	out, err := command.Output()
+	if err != nil {
+		color.Error.Println(err.Error())
+	}
+	fmt.Println(out)
+
+}
+
+// Helper functions
+func (receiver ConfigMirror) containsMirror(url string, mirrors []string) bool {
+	for _, mirror := range mirrors {
+		if mirror == url {
+			return true
+		}
+	}
+	return false
+}
+
+func (receiver ConfigMirror) removeMirror(url string, mirrors []string) []string {
+	var result []string
+	for _, mirror := range mirrors {
+		if mirror != url {
+			result = append(result, mirror)
+		}
+	}
+	return result
+}
+
+func (receiver ConfigMirror) writeConfig(config map[string]any) error {
+	configFilePath, err := receiver.getConfigFilePath()
+	if err != nil {
+		return fmt.Errorf("获取配置文件路径失败: %s", err.Error())
+	}
+
+	if err := receiver.ensureDirectoryExists(configFilePath); err != nil {
+		return fmt.Errorf("创建目录失败: %s", err.Error())
+	}
+
+	data, err := json.MarshalIndent(config, "", "  ")
+	if err != nil {
+		return fmt.Errorf("序列化配置数据失败: %s", err.Error())
+	}
+
+	err = os.WriteFile(configFilePath, data, 0644)
+	if err != nil {
+		return fmt.Errorf("写入配置文件失败: %s", err.Error())
+	}
+
+	return nil
+}
+
+func (receiver ConfigMirror) ensureDirectoryExists(filePath string) error {
+	dir := filepath.Dir(filePath)
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (receiver ConfigMirror) readConfig() (map[string]any, error) {
+	path, err := receiver.getConfigFilePath()
+	if err != nil {
+		return nil, err
+	}
+
+	// Go判断文件是否存在
+
+	config := map[string]any{}
+
+	// 判断文件是否存在
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return config, nil
+	} else if err != nil {
+		return nil, fmt.Errorf("无法访问配置文件 %s: %v", path, err)
+	}
+
+	// 如果文件存在，继续读取文件内容
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("读取配置文件失败: %v", err)
+	}
+
+	// 解析配置文件内容
+	if err := json.Unmarshal(data, &config); err != nil {
+		return nil, fmt.Errorf("解析配置文件失败: %v", err)
+	}
+
+	return config, nil
+
+}
+
+func (receiver ConfigMirror) getConfigFilePath() (string, error) {
+	switch runtime.GOOS {
+	case "linux":
+		return receiver.getLinuxConfigFilePath(), nil
+	//case "windows":
+	//case "darwin":
+	default:
+		return "", errors.New("unsupported OS")
+	}
+}
+
+func (receiver ConfigMirror) getLinuxConfigFilePath() string {
+	return "/etc/docker/daemon.json"
 }
