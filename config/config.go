@@ -1,5 +1,11 @@
 package config
 
-type Config interface {
-	Get(key string) interface{}
+import (
+	"mliev.com/1ms-helper/app/Command"
+	"mliev.com/1ms-helper/app/Interfaces"
+)
+
+var Config []Interfaces.Command = []Interfaces.Command{
+	Command.ConfigAccount{},
+	Command.ConfigMirror{},
 }

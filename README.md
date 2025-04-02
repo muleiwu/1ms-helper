@@ -7,10 +7,7 @@
 - **Service Management**: Start and manage services.
 - **Log Viewer**: View real-time logs.
 
-## Requirements 
-
-- https://code.rocket9labs.com/tslocum/cview
-- github.com/google/gopacket
+## Requirements
 
 ## Installation
 
