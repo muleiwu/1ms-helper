@@ -32,17 +32,24 @@ func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
 	config, err := receiver.readConfig()
 
 	if err != nil {
-		config = map[string]any{}
+		color.Error.Println("读取配置文件失败: " + err.Error())
+		return
+		//config = map[string]any{}
 	}
 
-	registryMirrors, ok := config["registry-mirrors"].([]string)
+	registryMirrors, ok := config["registry-mirrors"].([]interface{})
 	if !ok {
-		registryMirrors = []string{}
+		//color.Warn.Println("配置文件中的 registry-mirrors 格式不正确，应为 []string 类型")
+		//color.Warn.Printf("配置文件中的 registry-mirrors 数据是 %+v\n", config)
+		//color.Warn.Printf("配置文件中的 registry-mirrors 数据类型 %T\n", config["registry-mirrors"])
+		//color.Warn.Printf("配置文件中的 registry-mirrors 数据是 %+v\n", config["registry-mirrors"])
+		registryMirrors = []interface{}{}
 	}
 
 	mirrorURL := "https://docker.1ms.run"
+	fmt.Printf("%+v\n", registryMirrors)
 	if receiver.containsMirror(mirrorURL, registryMirrors) {
-		if registryMirrors[0] == mirrorURL {
+		if registryMirrors[0].(string) == mirrorURL {
 			color.Success.Println("您已经配置过毫秒镜像")
 			return
 		}
@@ -53,7 +60,8 @@ func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
 			return
 		}
 
-		registryMirrors = append([]string{mirrorURL}, receiver.removeMirror(mirrorURL, registryMirrors)...)
+		registryMirrors = append([]any{mirrorURL}, receiver.removeMirror(mirrorURL, registryMirrors)...)
+		config["registry-mirrors"] = registryMirrors
 		err := receiver.writeConfig(config)
 		if err != nil {
 			color.Error.Println("配置文件写入失败，" + err.Error())
@@ -61,7 +69,8 @@ func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
 		}
 		color.Success.Println("配置完成")
 	} else {
-		registryMirrors = append([]string{mirrorURL}, registryMirrors...)
+		registryMirrors = append([]any{mirrorURL}, registryMirrors...)
+		config["registry-mirrors"] = registryMirrors
 		err := receiver.writeConfig(config)
 		if err != nil {
 			color.Error.Println("配置文件写入失败，" + err.Error())
@@ -95,22 +104,21 @@ func (receiver ConfigMirror) Command(name string, arg ...string) {
 	if err != nil {
 		color.Error.Println(err.Error())
 	}
-	fmt.Println(out)
-
+	fmt.Println(string(out))
 }
 
 // Helper functions
-func (receiver ConfigMirror) containsMirror(url string, mirrors []string) bool {
+func (receiver ConfigMirror) containsMirror(url string, mirrors []any) bool {
 	for _, mirror := range mirrors {
-		if mirror == url {
+		if mirror.(string) == url {
 			return true
 		}
 	}
 	return false
 }
 
-func (receiver ConfigMirror) removeMirror(url string, mirrors []string) []string {
-	var result []string
+func (receiver ConfigMirror) removeMirror(url string, mirrors []any) []any {
+	var result []any
 	for _, mirror := range mirrors {
 		if mirror != url {
 			result = append(result, mirror)
@@ -164,6 +172,7 @@ func (receiver ConfigMirror) readConfig() (map[string]any, error) {
 
 	// 判断文件是否存在
 	if _, err := os.Stat(path); os.IsNotExist(err) {
+		color.Warnf("文件不存在，路径：%s", path)
 		return config, nil
 	} else if err != nil {
 		return nil, fmt.Errorf("无法访问配置文件 %s: %v", path, err)
@@ -180,6 +189,7 @@ func (receiver ConfigMirror) readConfig() (map[string]any, error) {
 		return nil, fmt.Errorf("解析配置文件失败: %v", err)
 	}
 
+	//fmt.Printf("读取文件内容：%+v\n", config)
 	return config, nil
 
 }
