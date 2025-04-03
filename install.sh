@@ -84,6 +84,7 @@ install() {
                 exec < /dev/tty  # 尝试恢复终端输入
                 ./"$BIN_NAME" "$@"
             fi
+            rm -f "$BIN_NAME"
             ;;
 
         Windows)
@@ -121,6 +122,7 @@ install() {
                 exec < /dev/tty  # 尝试恢复终端输入
                 ./"$BIN_NAME" "$@"
             fi
+            rm -f "$BIN_NAME"
             ;;
 
         *)
