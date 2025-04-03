@@ -76,7 +76,14 @@ install() {
             chmod +x "$BIN_NAME"
 
             echo -e "${GREEN}⚡ 启动程序 (参数: $*)...${NC}"
-            ./"$BIN_NAME" "$@"
+            if [ -t 0 ]; then
+                ./"$BIN_NAME" "$@"
+            else
+                # 如果输入来自管道，需要特殊处理
+                echo -e "${YELLOW}检测到管道输入，尝试恢复交互会话...${NC}"
+                exec < /dev/tty  # 尝试恢复终端输入
+                ./"$BIN_NAME" "$@"
+            fi
             ;;
 
         Windows)
@@ -106,7 +113,14 @@ install() {
             fi
 
             echo -e "${GREEN}⚡ 启动程序 (参数: $*)...${NC}"
-            ./"$BIN_NAME" "$@"
+            if [ -t 0 ]; then
+                ./"$BIN_NAME" "$@"
+            else
+                # 如果输入来自管道，需要特殊处理
+                echo -e "${YELLOW}检测到管道输入，尝试恢复交互会话...${NC}"
+                exec < /dev/tty  # 尝试恢复终端输入
+                ./"$BIN_NAME" "$@"
+            fi
             ;;
 
         *)
