@@ -1,6 +1,13 @@
 #!/bin/bash
 
 CDN_BASE="https://static.1ms.run/1ms-helper"
+#VERSION=""  # 建议添加版本控制
+
+# 彩色输出定义
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
 
 # 检测系统函数
 detect_system() {
@@ -22,51 +29,99 @@ detect_arch() {
     esac
 }
 
+# 安全校验函数
+verify_checksum() {
+    local file=$1
+    echo -e "${YELLOW}⚠️ 正在验证文件完整性...${NC}"
+
+    # 这里应该从CDN获取预计算的校验和
+    local expected_checksum
+    expected_checksum=$(curl -sSL "${CDN_BASE}/checksums.txt" | grep "${file}" | awk '{print $1}')
+
+    if command -v sha256sum &> /dev/null; then
+        local actual_checksum
+        actual_checksum=$(sha256sum "$file" | awk '{print $1}')
+        if [[ "$expected_checksum" != "$actual_checksum" ]]; then
+            echo -e "${RED}❌ 文件校验失败！可能存在安全风险${NC}"
+            exit 1
+        fi
+    else
+        echo -e "${YELLOW}⚠️ 跳过校验（未找到sha256sum工具）${NC}"
+    fi
+}
+
 # 主安装流程
 # shellcheck disable=SC2120
 install() {
     local OS=$(detect_system)
     local ARCH=$(detect_arch)
 
-    echo "🔍 检测到系统: $OS $ARCH"
+    echo -e "${GREEN}🔍 检测到系统: ${OS} ${ARCH}${NC}"
 
     case "$OS" in
         Darwin|Linux)
             TARGET="1ms-helper_${OS}_${ARCH}.tar.gz"
+            BIN_NAME="1ms-helper"
             echo "📦 下载包: $TARGET"
             curl -sSL "${CDN_BASE}/${TARGET}" -o "$TARGET" || exit 1
 
-            echo "🚀 解压安装..."
-            tar -xzf "$TARGET" && rm "$TARGET"
-            chmod +x 1ms-helper
+#            verify_checksum "$TARGET"
 
-            echo "⚡ 自动启动..."
-            ./1ms-helper "$@"
+            echo -e "${GREEN}🚀 解压安装...${NC}"
+            if ! tar -xzf "$TARGET"; then
+                echo -e "${RED}❌ 解压失败！文件可能已损坏${NC}"
+                exit 1
+            fi
+            rm -f "$TARGET"
+            chmod +x "$BIN_NAME"
+
+            echo -e "${GREEN}⚡ 启动程序 (参数: $*)...${NC}"
+            ./"$BIN_NAME" "$@"
             ;;
 
         Windows)
             TARGET="1ms-helper_Windows_${ARCH}.zip"
-            echo "📦 下载包: $TARGET"
-            curl -sSL "${CDN_BASE}/${TARGET}" -o "$TARGET" || exit 1
+            BIN_NAME="1ms-helper.exe"
+            echo -e "${GREEN}📦 下载包: ${TARGET}${NC}"
 
-            echo "🚀 解压安装..."
-            if command -v unzip >/dev/null; then
-                unzip -o "$TARGET" && rm "$TARGET"
-            else
-                echo "❌ 需要unzip工具，请先安装"
+            if ! curl -sSL "${CDN_BASE}/${TARGET}" -o "$TARGET"; then
+                echo -e "${RED}❌ 下载失败！请检查网络连接${NC}"
                 exit 1
             fi
 
-            echo "⚡ 自动启动..."
-            ./1ms-helper.exe "$@"
+#            verify_checksum "$TARGET"
+
+            echo -e "${GREEN}🚀 解压安装...${NC}"
+            if command -v unzip >/dev/null; then
+                if ! unzip -o "$TARGET"; then
+                    echo -e "${RED}❌ 解压失败！文件可能已损坏${NC}"
+                    exit 1
+                fi
+                rm -f "$TARGET"
+            else
+                echo -e "${RED}❌ 需要unzip工具，请先安装:"
+                echo -e "Windows: choco install unzip"
+                echo -e "Linux: sudo apt-get install unzip${NC}"
+                exit 1
+            fi
+
+            echo -e "${GREEN}⚡ 启动程序 (参数: $*)...${NC}"
+            ./"$BIN_NAME" "$@"
             ;;
 
         *)
-            echo "❌ 不支持的操作系统"
+            echo -e "${RED}❌ 不支持的操作系统: ${OS}${NC}"
             exit 1
             ;;
     esac
 }
 
-# 执行安装
-install
+# 显示欢迎信息
+echo -e "${GREEN}
+=======================================
+  1ms Helper 安装程序
+=======================================
+${NC}"
+
+# 执行安装并传递所有参数
+install "$@"
