@@ -7,10 +7,10 @@ import (
 
 type Question struct{}
 
-func (q Question) Execute(question string, def string) string {
+func (q Question) Execute(question string, def any) any {
 	color.Print(question)
 	input, _ := q.readInput()
-	return q.validateInput(input, def)
+	return q.validateInput(input, def.(string))
 }
 
 func (q Question) readInput() (string, error) {

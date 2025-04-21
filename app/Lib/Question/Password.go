@@ -12,7 +12,7 @@ import (
 type Password struct {
 }
 
-func (q Password) Execute(question string, def string) string {
+func (q Password) Execute(question string, def any) any {
 	color.Print(question)
 	input, err := q.readInput()
 	if err != nil {
@@ -20,7 +20,7 @@ func (q Password) Execute(question string, def string) string {
 		os.Exit(0)
 	}
 
-	return q.validateInput(input, def)
+	return q.validateInput(input, def.(string))
 }
 
 func (q Password) validateInput(input string, def string) string {

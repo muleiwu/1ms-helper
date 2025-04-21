@@ -1,4 +1,5 @@
 package Interfaces
 
-type QuestionInterface struct {
+type QuestionInterface interface {
+	Execute(question string, def any) any
 }

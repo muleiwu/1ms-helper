@@ -13,7 +13,7 @@ import (
 type PhoneNumber struct{}
 
 // Execute 执行电话号码询问流程
-func (q PhoneNumber) Execute(question string, def string) string {
+func (q PhoneNumber) Execute(question string, def any) any {
 	color.Print(question)
 	input, err := q.readInput()
 	if err != nil {
@@ -21,7 +21,7 @@ func (q PhoneNumber) Execute(question string, def string) string {
 		os.Exit(0)
 	}
 
-	return q.validateInput(input, def)
+	return q.validateInput(input, def.(string))
 }
 
 func (q PhoneNumber) readInput() (string, error) {

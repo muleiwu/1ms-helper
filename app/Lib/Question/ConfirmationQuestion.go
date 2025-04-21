@@ -9,10 +9,10 @@ import (
 type ConfirmationQuestion struct {
 }
 
-func (q ConfirmationQuestion) Execute(question string, def bool) bool {
+func (q ConfirmationQuestion) Execute(question string, def any) any {
 	color.Print(question)
 	input, _ := q.readInput()
-	return q.validateInput(input, def)
+	return q.validateInput(input, def.(bool))
 }
 
 func (q ConfirmationQuestion) readInput() (string, error) {
@@ -21,7 +21,7 @@ func (q ConfirmationQuestion) readInput() (string, error) {
 	return input, err
 }
 
-func (q ConfirmationQuestion) validateInput(input string, def bool) bool {
+func (q ConfirmationQuestion) validateInput(input string, def bool) any {
 	if input == "" {
 		return def
 	}
