@@ -51,12 +51,14 @@ func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
 	if receiver.containsMirror(mirrorURL, registryMirrors) {
 		if registryMirrors[0].(string) == mirrorURL {
 			color.Success.Println("您已经配置过毫秒镜像")
+			receiver.reloadDocker()
 			return
 		}
 
 		is := Lib.Ask{}.ConfirmationQuestion("检测到【毫秒镜像】不在首位，是否设置为首位加速？，默认:y [y/n] ", true)
 		if !is {
 			color.Warn.Println("配置已结束！！！")
+			receiver.reloadDocker()
 			return
 		}
 
@@ -79,23 +81,7 @@ func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
 		color.Success.Println("配置完成")
 	}
 
-	is := Lib.Ask{}.ConfirmationQuestion("是否重新加载Docker配置文件（重启Docker）已便生效配置？，默认:n [y/n] ", true)
-
-	if !is {
-		color.Warn.Println("未重新加载启动Docker，请手动执行以下命令以便生效！！！")
-		color.Warn.Println("systemctl daemon-reload && systemctl restart docker")
-		return
-	}
-
-	color.Notice.Println("即将重新加载Docker配置，并且重启Docker")
-
-	color.Notice.Println("执行：systemctl daemon-reload ...")
-	receiver.Command("systemctl", "daemon-reload")
-	color.Notice.Println("执行：systemctl restart docker ...")
-	receiver.Command("systemctl", "restart", "docker")
-
-	color.Notice.Println("执行：docker info ...")
-	receiver.Command("docker", "info")
+	receiver.reloadDocker()
 }
 
 func (receiver ConfigMirror) Command(name string, arg ...string) {
@@ -115,6 +101,27 @@ func (receiver ConfigMirror) containsMirror(url string, mirrors []any) bool {
 		}
 	}
 	return false
+}
+
+func (receiver ConfigMirror) reloadDocker() {
+
+	is := Lib.Ask{}.ConfirmationQuestion("是否重新加载Docker配置文件（重启Docker）已便生效配置？，默认:n [y/n] ", true)
+
+	if !is {
+		color.Warn.Println("未重新加载启动Docker，请手动执行以下命令以便生效！！！")
+		color.Warn.Println("systemctl daemon-reload && systemctl restart docker")
+		return
+	}
+
+	color.Notice.Println("即将重新加载Docker配置，并且重启Docker")
+
+	color.Notice.Println("执行：systemctl daemon-reload ...")
+	receiver.Command("systemctl", "daemon-reload")
+	color.Notice.Println("执行：systemctl restart docker ...")
+	receiver.Command("systemctl", "restart", "docker")
+
+	color.Notice.Println("执行：docker info ...")
+	receiver.Command("docker", "info")
 }
 
 func (receiver ConfigMirror) removeMirror(url string, mirrors []any) []any {
