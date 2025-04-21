@@ -151,6 +151,24 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 		config = receiver.addAccountConfig(account, password, "gcr.1ms.run", config)
 	}
 
+	is = Lib.Ask{}.ConfirmationQuestion("是否加速 nvcr.io ？默认:y [y/n] ", true)
+	if is {
+		color.Notice.Println("使用方法：将【nvcr.io】替换成【nvcr.1ms.run】")
+		config = receiver.addAccountConfig(account, password, "nvcr.1ms.run", config)
+	}
+
+	is = Lib.Ask{}.ConfirmationQuestion("是否加速 quay.io ？默认:y [y/n] ", true)
+	if is {
+		color.Notice.Println("使用方法：将【quay.io】替换成【quay.1ms.run】")
+		config = receiver.addAccountConfig(account, password, "quay.1ms.run", config)
+	}
+
+	is = Lib.Ask{}.ConfirmationQuestion("是否加速 mcr.microsoft.com ？默认:y [y/n] ", true)
+	if is {
+		color.Notice.Println("使用方法：将【mcr.microsoft.com】替换成【mcr.1ms.run】")
+		config = receiver.addAccountConfig(account, password, "mcr.1ms.run", config)
+	}
+
 	is = Lib.Ask{}.ConfirmationQuestion("是否加速 registry.k8s.io ？默认:y [y/n] ", true)
 	if is {
 		color.Notice.Println("使用方法：将【registry.k8s.io】替换成【k8s.1ms.run】")
