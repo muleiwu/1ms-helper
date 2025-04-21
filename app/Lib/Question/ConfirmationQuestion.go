@@ -31,6 +31,6 @@ func (q ConfirmationQuestion) validateInput(input string, def bool) any {
 	case "n":
 		return false
 	default:
-		return q.Execute("<warn>无效输入，请重新输入 (y/n): </>", def)
+		return q.Execute("\n<warn>无效输入，请重新输入 (y/n): </>", def)
 	}
 }

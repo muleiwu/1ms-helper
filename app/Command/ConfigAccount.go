@@ -163,6 +163,12 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 		config = receiver.addAccountConfig(account, password, "quay.1ms.run", config)
 	}
 
+	is = Lib.Ask{}.ConfirmationQuestion("是否加速 docker.elastic.co ？默认:y [y/n] ", true)
+	if is {
+		color.Notice.Println("使用方法：将【docker.elastic.co】替换成【elastic.1ms.run】")
+		config = receiver.addAccountConfig(account, password, "elastic.1ms.run", config)
+	}
+
 	is = Lib.Ask{}.ConfirmationQuestion("是否加速 mcr.microsoft.com ？默认:y [y/n] ", true)
 	if is {
 		color.Notice.Println("使用方法：将【mcr.microsoft.com】替换成【mcr.1ms.run】")
