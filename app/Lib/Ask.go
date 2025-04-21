@@ -11,3 +11,11 @@ func (a Ask) ConfirmationQuestion(question string, def bool) bool {
 func (a Ask) Question(question string, def string) string {
 	return Question.Question{}.Execute(question, def)
 }
+
+func (a Ask) PhoneNumber(question string, def string) string {
+	return Question.PhoneNumber{}.Execute(question, def)
+}
+
+func (a Ask) Password(question string, def string) string {
+	return Question.Password{}.Execute(question, def)
+}

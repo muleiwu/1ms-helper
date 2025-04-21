@@ -41,9 +41,8 @@ func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	account := Lib.Ask{}.Question("请输入您的账号: ", "")
-
-	password := Lib.Ask{}.Question("请输入您的密码: ", "")
+	account := Lib.Ask{}.PhoneNumber("请输入您的账号: ", "")
+	password := Lib.Ask{}.Password("请输入您的密码: ", "")
 	if account == "" || password == "" {
 		color.Error.Println("账号或密码不能为空")
 		os.Exit(1)
