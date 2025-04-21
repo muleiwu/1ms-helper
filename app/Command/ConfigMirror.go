@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 type ConfigMirror struct{}
@@ -28,6 +29,14 @@ func (receiver ConfigMirror) GetLong() string {
 }
 
 func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
+
+	path, err := receiver.getConfigFilePath()
+	if err != nil {
+		color.Errorln("文件不存在，路径：%s", path)
+		return
+	}
+
+	color.Notice.Println("配置文件路径：", path)
 
 	config, err := receiver.readConfig()
 
@@ -84,13 +93,14 @@ func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
 	receiver.reloadDocker()
 }
 
-func (receiver ConfigMirror) Command(name string, arg ...string) {
+func (receiver ConfigMirror) Command(name string, arg ...string) []byte {
 	command := exec.Command(name, arg...)
 	out, err := command.Output()
 	if err != nil {
 		color.Error.Println(err.Error())
 	}
-	fmt.Println(string(out))
+
+	return out
 }
 
 // Helper functions
@@ -116,12 +126,15 @@ func (receiver ConfigMirror) reloadDocker() {
 	color.Notice.Println("即将重新加载Docker配置，并且重启Docker")
 
 	color.Notice.Println("执行：systemctl daemon-reload ...")
-	receiver.Command("systemctl", "daemon-reload")
+	command := receiver.Command("systemctl", "daemon-reload")
+	fmt.Println(string(command))
 	color.Notice.Println("执行：systemctl restart docker ...")
-	receiver.Command("systemctl", "restart", "docker")
+	command = receiver.Command("systemctl", "restart", "docker")
+	fmt.Println(string(command))
 
 	color.Notice.Println("执行：docker info ...")
-	receiver.Command("docker", "info")
+	command = receiver.Command("docker", "info")
+	fmt.Println(string(command))
 }
 
 func (receiver ConfigMirror) removeMirror(url string, mirrors []any) []any {
@@ -213,5 +226,69 @@ func (receiver ConfigMirror) getConfigFilePath() (string, error) {
 }
 
 func (receiver ConfigMirror) getLinuxConfigFilePath() string {
+
+	output := receiver.Command("bash", "-c", "ps aux | grep dockerd | grep -v grep")
+
+	command := ""
+	lines := strings.Split(string(output), "\n") // 按行分割
+	for _, line := range lines {
+		if strings.TrimSpace(line) == "" {
+			continue // 跳过空行
+		}
+
+		// 按空格分割字段
+		fields := strings.Fields(line)
+		if len(fields) < 11 {
+			fmt.Println("Unexpected format:", line)
+			continue
+		}
+
+		// 提取命令及参数（从第11个字段开始）
+		command = strings.Join(fields[10:], " ")
+		break
+	}
+
+	parseCommand := receiver.parseCommand(command)
+
+	if _, ok := parseCommand["config-file"]; ok {
+		return parseCommand["config-file"]
+	}
+
 	return "/etc/docker/daemon.json"
+}
+
+func (receiver ConfigMirror) parseCommand(command string) map[string]string {
+	// 初始化结果存储
+	params := make(map[string]string)
+
+	// 分割命令字符串
+	parts := strings.Fields(command)
+
+	// 第一个部分是程序路径
+	if len(parts) > 0 {
+		params["program"] = parts[0]
+	}
+
+	// 解析参数部分
+	for i := 1; i < len(parts); i++ {
+		part := parts[i]
+		if strings.HasPrefix(part, "--") {
+			// 如果参数是以 "--" 开头的，解析为键值对
+			if strings.Contains(part, "=") {
+				keyValue := strings.SplitN(part[2:], "=", 2) // 去掉 "--" 并分割
+				params[keyValue[0]] = keyValue[1]
+			} else {
+				// 如果参数没有值（例如 --flag），将值设为空字符串
+				params[part[2:]] = ""
+			}
+		} else if strings.HasPrefix(part, "-") {
+			// 如果参数是以 "-" 开头的（短参数）
+			params[part[1:]] = ""
+		} else {
+			// 处理非参数部分，例如位置参数
+			params[fmt.Sprintf("arg%d", i)] = part
+		}
+	}
+
+	return params
 }
