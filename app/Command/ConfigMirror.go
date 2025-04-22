@@ -128,9 +128,16 @@ func (receiver ConfigMirror) reloadDocker() {
 	color.Notice.Println("执行：systemctl daemon-reload ...")
 	command := receiver.Command("systemctl", "daemon-reload")
 	fmt.Println(string(command))
-	color.Notice.Println("执行：systemctl restart docker ...")
-	command = receiver.Command("systemctl", "restart", "docker")
-	fmt.Println(string(command))
+
+	if receiver.isSnap() {
+		color.Notice.Println("执行：systemctl restart snap.docker.dockerd ...")
+		command = receiver.Command("systemctl", "restart", "docker")
+		fmt.Println(string(command))
+	} else {
+		color.Notice.Println("执行：systemctl restart docker ...")
+		command = receiver.Command("systemctl", "restart", "snap.docker.dockerd")
+		fmt.Println(string(command))
+	}
 
 	color.Notice.Println("执行：docker info ...")
 	command = receiver.Command("docker", "info")
@@ -291,4 +298,21 @@ func (receiver ConfigMirror) parseCommand(command string) map[string]string {
 	}
 
 	return params
+}
+
+// 检查docker 是否是snap 安装的
+func (receiver ConfigMirror) isSnap() bool {
+	// 检查 snap 命令是否存在
+	_, err := exec.LookPath("snap")
+	if err != nil {
+		color.Warn.Println("snap 命令不存在，可能未安装 snap")
+		return false
+	}
+
+	// 执行 snap list 命令并检查 docker 是否存在
+	output := receiver.Command("bash", "-c", "snap list | grep docker")
+	if strings.TrimSpace(string(output)) == "" {
+		return false
+	}
+	return true
 }
