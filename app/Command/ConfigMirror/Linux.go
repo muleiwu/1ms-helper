@@ -31,6 +31,7 @@ func (receiver Linux) Run(cmd *cobra.Command, args []string) {
 
 	if err != nil {
 		config = make(map[string]any)
+		config["log-level"] = "error"
 		color.Error.Printf("读取配置文件失败: %v\n", err)
 
 		is := Lib.Ask{}.ConfirmationQuestion("<warn>是否继续强行配置，且覆盖原配置文件？</>，默认:n [y/n] ", false)
