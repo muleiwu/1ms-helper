@@ -131,11 +131,11 @@ func (receiver ConfigMirror) reloadDocker() {
 
 	if receiver.isSnap() {
 		color.Notice.Println("执行：systemctl restart snap.docker.dockerd ...")
-		command = receiver.Command("systemctl", "restart", "docker")
+		command = receiver.Command("systemctl", "restart", "snap.docker.dockerd")
 		fmt.Println(string(command))
 	} else {
 		color.Notice.Println("执行：systemctl restart docker ...")
-		command = receiver.Command("systemctl", "restart", "snap.docker.dockerd")
+		command = receiver.Command("systemctl", "restart", "docker")
 		fmt.Println(string(command))
 	}
 
