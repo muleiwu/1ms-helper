@@ -30,9 +30,12 @@ func (receiver Linux) Run(cmd *cobra.Command, args []string) {
 	config, err := receiver.readConfig()
 
 	if err != nil {
-		color.Error.Println("读取配置文件失败: " + err.Error())
-		return
-		//config = map[string]any{}
+		color.Error.Printf("读取配置文件失败: %v", err)
+
+		is := Lib.Ask{}.ConfirmationQuestion("<warn>是否继续强行配置，且覆盖原配置文件？</>，默认:n [y/n] ", false)
+		if !is {
+			return
+		}
 	}
 
 	registryMirrors, ok := config["registry-mirrors"].([]interface{})
