@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
 
 type Linux struct {
@@ -127,6 +128,8 @@ func (receiver Linux) reloadDocker() {
 		color.Notice.Println("执行：systemctl restart snap.docker.dockerd ...")
 		command = receiver.Command("systemctl", "restart", "snap.docker.dockerd")
 		fmt.Println(string(command))
+		// 延迟一秒再继续，不要太快否则会提示错误，虽然没问题，但是用户可能不这么认为
+		time.Sleep(1 * time.Second)
 	} else {
 		color.Notice.Println("执行：systemctl restart docker ...")
 		command = receiver.Command("systemctl", "restart", "docker")
@@ -299,7 +302,6 @@ func (receiver Linux) isSnap() bool {
 	// 检查 snap 命令是否存在
 	_, err := exec.LookPath("snap")
 	if err != nil {
-		color.Warn.Println("snap 命令不存在，可能未安装 snap")
 		return false
 	}
 
