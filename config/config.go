@@ -6,6 +6,7 @@ import (
 )
 
 var Config []Interfaces.Command = []Interfaces.Command{
+	Command.Config{},
 	Command.Check{},
 	Command.ConfigAccount{},
 	Command.ConfigMirror{},
