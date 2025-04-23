@@ -110,7 +110,7 @@ func (receiver Linux) containsMirror(url string, mirrors []any) bool {
 
 func (receiver Linux) reloadDocker() {
 
-	is := Lib.Ask{}.ConfirmationQuestion("是否重新加载Docker配置文件（重启Docker）已便生效配置？，默认:n [y/n] ", true)
+	is := Lib.Ask{}.ConfirmationQuestion("是否重新加载Docker配置文件（重启Docker）已便生效配置？，默认:n [y/n] ", false)
 
 	if !is {
 		color.Warn.Println("未重新加载启动Docker，请手动执行以下命令以便生效！！！")
