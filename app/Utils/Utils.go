@@ -42,3 +42,18 @@ func (receiver Utils) IsRunningOnSynology() bool {
 
 	return false
 }
+
+func (receiver Utils) IsSnapDocker() (bool, error) {
+	// 检查 snap 命令是否存在
+	_, err := exec.LookPath("snap")
+	if err != nil {
+		return false, nil
+	}
+
+	// 执行 snap list 命令并检查 docker 是否存在
+	output, err := receiver.Command("bash", "-c", "snap list | grep docker")
+	if strings.TrimSpace(string(output)) == "" {
+		return false, nil
+	}
+	return true, nil
+}

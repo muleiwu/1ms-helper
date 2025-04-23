@@ -99,7 +99,7 @@ install() {
 
 #            verify_checksum "$TARGET"
 
-            echo -e "${GREEN}🚀 解压安装...${NC}"
+            echo -e "${GREEN}🚀 解压...${NC}"
             if command -v unzip >/dev/null; then
                 if ! unzip -o "$TARGET"; then
                     echo -e "${RED}❌ 解压失败！文件可能已损坏${NC}"
@@ -135,7 +135,7 @@ install() {
 # 显示欢迎信息
 echo -e "${GREEN}
 =======================================
-  1ms Helper 安装程序
+  1ms Helper 引导助手
 =======================================
 ${NC}"
 

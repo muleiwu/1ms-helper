@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 	"io/ioutil"
 	"mliev.com/1ms-helper/app/Lib"
+	"mliev.com/1ms-helper/app/Utils"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -303,7 +304,7 @@ func (receiver ConfigAccount) getConfigFilePath() (string, error) {
 	case "darwin":
 		return receiver.getDarwinConfigFilePath(), nil
 	case "linux":
-		return receiver.getLinuxConfigFilePath(), nil
+		return receiver.getLinuxConfigFilePath()
 	default:
 		return "", errors.New("unsupported OS")
 	}
@@ -320,15 +321,24 @@ func (receiver ConfigAccount) getWindowsConfigFilePath() string {
 	return homeDir + "\\.docker\\config.json"
 }
 
-func (receiver ConfigAccount) getLinuxConfigFilePath() string {
+func (receiver ConfigAccount) getLinuxConfigFilePath() (string, error) {
 	// 获取当前用户的主目录
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		panic(err)
+		return "", err
+	}
+
+	isSnapDocker, err := Utils.Utils{}.IsSnapDocker()
+	if err != nil {
+		return "", err
+	}
+
+	if isSnapDocker {
+		return fmt.Sprintf("%s/snap/docker/current/.docker/config.json", homeDir), nil
 	}
 
 	// 拼接配置文件路径
-	return homeDir + "/.docker/config.json"
+	return homeDir + "/.docker/config.json", nil
 }
 
 func (receiver ConfigAccount) getDarwinConfigFilePath() string {
