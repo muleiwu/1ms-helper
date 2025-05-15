@@ -2,7 +2,8 @@ package Command
 
 import (
 	"github.com/spf13/cobra"
-	"mliev.com/1ms-helper/app/Lib"
+	RemoveMirror2 "mliev.com/1ms-helper/app/Command/RemoveMirror"
+	"mliev.com/1ms-helper/app/Utils"
 )
 
 type RemoveMirror struct {
@@ -22,9 +23,13 @@ func (receiver RemoveMirror) GetLong() string {
 
 func (receiver RemoveMirror) Run(cmd *cobra.Command, args []string) {
 
-	is := Lib.Ask{}.ConfirmationQuestion("是否加速 ghcr.io ？默认:y [y/n] ", true)
-	if is {
-
+	// 检查是否是群晖系统
+	isRunningOnSynology := Utils.Utils{}.IsRunningOnSynology()
+	if isRunningOnSynology {
+		// 运行在群晖系统上
+		RemoveMirror2.Synology{}.Run(cmd, args)
+	} else {
+		RemoveMirror2.Linux{}.Run(cmd, args)
 	}
 
 }

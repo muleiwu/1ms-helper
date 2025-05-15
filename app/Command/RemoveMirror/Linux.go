@@ -49,6 +49,11 @@ func (receiver Linux) Run(cmd *cobra.Command, args []string) {
 			color.Success.Println("正在移除毫秒镜像配置...")
 			registryMirrors = receiver.removeMirror(mirrorURL, registryMirrors)
 			config["registry-mirrors"] = registryMirrors
+			err := receiver.writeConfig(config)
+			if err != nil {
+				color.Error.Println("配置文件写入失败，" + err.Error())
+				return
+			}
 			receiver.reloadDocker()
 			color.Success.Println("毫秒镜像配置移除成功")
 			return
