@@ -141,7 +141,13 @@ func (receiver Linux) writeConfig(config map[string]any) error {
 	registryMirrors, ok := config["registry-mirrors"]
 
 	if !ok || registryMirrors == nil {
-		config["registry-mirrors"] = []any{}
+		config["registry-mirrors"] = []string{}
+	}
+
+	if len(registryMirrors.([]any)) == 0 {
+		config["registry-mirrors"] = []string{}
+	} else {
+		config["registry-mirrors"] = registryMirrors
 	}
 
 	data, err := json.MarshalIndent(config, "", "  ")
