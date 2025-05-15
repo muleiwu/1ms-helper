@@ -138,6 +138,12 @@ func (receiver Linux) writeConfig(config map[string]any) error {
 		return fmt.Errorf("创建目录失败: %s", err.Error())
 	}
 
+	registryMirrors, ok := config["registry-mirrors"]
+
+	if !ok || registryMirrors == nil {
+		config["registry-mirrors"] = []any{}
+	}
+
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return fmt.Errorf("序列化配置数据失败: %s", err.Error())
