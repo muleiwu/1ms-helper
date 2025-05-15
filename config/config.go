@@ -10,4 +10,5 @@ var Config []Interfaces.Command = []Interfaces.Command{
 	Command.Check{},
 	Command.ConfigAccount{},
 	Command.ConfigMirror{},
+	Command.RemoveMirror{},
 }
