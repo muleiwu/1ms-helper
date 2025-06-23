@@ -45,7 +45,7 @@ wget -qO- https://static.1ms.run/1ms-helper/install.sh | bash
 
 ### 方式二：手动安装
 
-1. 访问 [Releases 页面](https://github.com/mliev/1ms-helper/releases) 下载对应系统的二进制文件
+1. 访问 [Releases 页面](https://cnb.cool/mliev/1ms.run/1ms-helper/-/releases) 下载对应系统的二进制文件
 2. 解压并移动到系统 PATH 目录：
 
 ```bash
