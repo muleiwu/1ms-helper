@@ -3,7 +3,6 @@
 > 毫秒镜像（1ms.run）助手工具 - 一键配置Docker镜像加速
 
 [![Go Version](https://img.shields.io/badge/Go-1.23.4+-00ADD8?style=flat-square&logo=go)](https://golang.org/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows%20%7C%20Synology-lightgrey?style=flat-square)](https://cnb.cool/mliev/1ms.run/1ms-helper)
 
 ## 📋 项目简介
