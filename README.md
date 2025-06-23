@@ -203,9 +203,9 @@ goreleaser release --snapshot --clean
 
 ## 📞 支持与反馈
 
-- 🐛 **问题反馈**: [GitHub Issues](https://github.com/mliev/1ms-helper/issues)
-- 💬 **功能建议**: [GitHub Discussions](https://github.com/mliev/1ms-helper/discussions)
-- 📖 **使用文档**: [毫秒镜像文档](https://www.mliev.com/docs/1ms.run/)
+- 🐛 **问题反馈**: [GitHub Issues](https://cnb.cool/mliev/1ms.run/1ms-helper/-/issues)
+- 💬 **功能建议**: [GitHub Discussions](https://cnb.cool/mliev/1ms.run/1ms-helper/-/issues)
+- 📖 **使用文档**: [毫秒镜像文档](https://www.mliev.com/docs/1ms.run)
 - 🌐 **官方网站**: [https://1ms.run](https://1ms.run)
 
 ## 🙏 致谢
