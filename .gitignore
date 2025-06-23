@@ -1,4 +1,55 @@
-# 默认忽略的文件
-/.idea/
-/dist/
-/1ms-helper
+# 编译输出
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+1ms-helper
+bin/
+dist/
+
+# Go 测试文件
+*.test
+*.out
+/vendor/
+
+# Go 依赖管理
+go.work
+go.work.sum
+
+# 编辑器和IDE文件
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 操作系统生成的文件
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# 日志文件
+*.log
+
+# 临时文件
+*.tmp
+*.temp
+
+# 配置文件（可能包含敏感信息）
+config.yaml
+config.json
+*.env
+.env
+
+# 构建和部署相关
+.goreleaser.yml.bak
+checksums.txt
+
+# 测试覆盖率
+coverage.txt
+coverage.html

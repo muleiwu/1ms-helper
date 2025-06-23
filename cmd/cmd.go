@@ -1,43 +1,65 @@
+/*
+Package cmd 提供命令行接口的核心实现
+
+本包使用 cobra 库构建命令行工具，动态加载配置中的所有命令，
+并提供统一的命令行接口。
+*/
+
 package cmd
 
 import (
 	"fmt"
+	"os"
+
 	"github.com/spf13/cobra"
 	"mliev.com/1ms-helper/config"
-	"os"
 )
 
-type Cmd struct {
-}
+// Cmd 命令行工具结构体
+type Cmd struct{}
 
+// rootCmd 根命令定义
 var rootCmd = &cobra.Command{
 	Use:   "1ms-helper",
-	Short: "这是毫秒镜像的助手工具",
-	Long: `这个工具能帮您快速完成 检查配置、配置账号、配置镜像等操作
-【检查配置】./1ms-helper check
-【配置账号】./1ms-helper config-account
-【配置镜像】./1ms-helper config-mirror`,
+	Short: "毫秒镜像助手工具",
+	Long: `1ms-helper - 毫秒镜像助手工具
+
+这个工具能帮您快速完成Docker镜像加速配置，包括：
+• 检查与毫秒镜像的连接状态
+• 配置毫秒镜像账号和认证信息  
+• 配置多种镜像仓库的加速地址
+• 移除已配置的镜像加速设置
+
+使用示例：
+  1ms-helper check              # 检查连接状态
+  1ms-helper config:account     # 配置账号
+  1ms-helper config:mirror      # 配置镜像加速
+  1ms-helper config             # 一键配置（推荐）
+
+更多信息请访问：https://1ms.run`,
 	Run: func(cmd *cobra.Command, args []string) {
+		// 如果没有提供子命令，显示帮助信息
 		cmd.Help()
 	},
 }
 
+// Execute 执行命令行工具
+// 动态加载配置中的所有命令并执行
 func (c Cmd) Execute() {
-
+	// 遍历配置中的所有命令并添加到根命令
 	for _, command := range config.Config {
-
-		var tempCmd = &cobra.Command{
+		tempCmd := &cobra.Command{
 			Use:   command.GetUse(),
 			Short: command.GetShort(),
 			Long:  command.GetLong(),
 			Run:   command.Run,
 		}
-
 		rootCmd.AddCommand(tempCmd)
 	}
 
+	// 执行根命令
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Println(err)
+		fmt.Fprintf(os.Stderr, "执行命令时发生错误: %v\n", err)
 		os.Exit(1)
 	}
 }
