@@ -197,8 +197,7 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 
 	err = receiver.writeConfig(config)
 	if err != nil {
-		color.Error.Println(err.Error())
-		os.Exit(1)
+		return err
 	}
 
 	color.Success.Println("账号配置成功")
