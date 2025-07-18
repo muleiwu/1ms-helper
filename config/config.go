@@ -21,6 +21,9 @@ var Config []Interfaces.Command = []Interfaces.Command{
 	// 连接检查命令
 	Command.Check{},
 
+	// DNS检查和修复命令
+	Command.DNSCheck{},
+
 	// 账号配置命令
 	Command.ConfigAccount{},
 
