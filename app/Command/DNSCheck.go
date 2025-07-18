@@ -116,6 +116,9 @@ func (receiver DNSCheck) performDNSCheck(checker ConfigMirrorPkg.Linux, config m
 
 		// 即使系统DNS正常，也询问是否需要为Docker配置专用DNS
 		receiver.askForDockerDNSConfig(checker, config, dockerUtils)
+
+		// 即使DNS配置正常，也进行Docker实际拉取测试
+		receiver.performDockerPullTest(dockerUtils)
 		return
 	}
 
