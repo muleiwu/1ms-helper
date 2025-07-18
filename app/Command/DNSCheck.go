@@ -208,6 +208,7 @@ func (receiver DNSCheck) suggestDNSFix(checker ConfigMirrorPkg.Linux, config map
 
 	// 推荐的DNS服务器
 	recommendedDNS := []string{
+		"119.29.29.29",    // 腾讯云DNS
 		"223.5.5.5",       // 阿里DNS
 		"114.114.114.114", // 114DNS
 		"8.8.8.8",         // Google DNS
@@ -224,7 +225,7 @@ func (receiver DNSCheck) suggestDNSFix(checker ConfigMirrorPkg.Linux, config map
 		receiver.applyDNSFix(checker, config, recommendedDNS, dockerUtils)
 	} else {
 		color.Notice.Println("请手动在 daemon.json 中添加以下配置:")
-		color.Notice.Println(`"dns": ["223.5.5.5", "114.114.114.114", "8.8.8.8"]`)
+		color.Notice.Println(`"dns": ["119.29.29.29", "223.5.5.5", "114.114.114.114", "8.8.8.8", "1.1.1.1"]`)
 	}
 }
 
@@ -248,7 +249,7 @@ func (receiver DNSCheck) applyDNSFix(checker ConfigMirrorPkg.Linux, config map[s
 			color.Success.Printf("✅ %s 可用\n", dns)
 
 			// 最多保留3个DNS服务器
-			if len(workingDNS) >= 3 {
+			if len(workingDNS) >= 6 {
 				break
 			}
 		} else {
