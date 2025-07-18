@@ -4,15 +4,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gookit/color"
-	"github.com/spf13/cobra"
-	"mliev.com/1ms-helper/app/Lib"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/gookit/color"
+	"github.com/spf13/cobra"
+	"mliev.com/1ms-helper/app/Lib"
+	"mliev.com/1ms-helper/app/Utils"
 )
 
 type Linux struct {
@@ -114,30 +116,57 @@ func (receiver Linux) reloadDocker() {
 
 	if !is {
 		color.Warn.Println("未重新加载启动Docker，请手动执行以下命令以便生效！！！")
-		color.Warn.Println("systemctl daemon-reload && systemctl restart docker")
+
+		// 根据系统类型显示相应的手动命令
+		serviceType := receiver.getDockerServiceType()
+		switch serviceType {
+		case "snap":
+			color.Warn.Println("systemctl daemon-reload && systemctl restart snap.docker.dockerd")
+		case "service":
+			color.Warn.Println("service docker restart")
+		default: // systemctl
+			color.Warn.Println("systemctl daemon-reload && systemctl restart docker")
+		}
 		return
 	}
 
 	color.Notice.Println("即将重新加载Docker配置，并且重启Docker")
 
-	color.Notice.Println("执行：systemctl daemon-reload ...")
-	command := receiver.Command("systemctl", "daemon-reload")
-	fmt.Println(string(command))
+	// 获取Docker服务管理方式
+	serviceType := receiver.getDockerServiceType()
 
-	if receiver.isSnap() {
+	switch serviceType {
+	case "snap":
+		color.Notice.Println("检测到Docker通过Snap安装")
+		color.Notice.Println("执行：systemctl daemon-reload ...")
+		command := receiver.Command("systemctl", "daemon-reload")
+		fmt.Println(string(command))
+
 		color.Notice.Println("执行：systemctl restart snap.docker.dockerd ...")
 		command = receiver.Command("systemctl", "restart", "snap.docker.dockerd")
 		fmt.Println(string(command))
 		// 延迟一秒再继续，不要太快否则会提示错误，虽然没问题，但是用户可能不这么认为
 		time.Sleep(1 * time.Second)
-	} else {
+
+	case "service":
+		color.Notice.Println("检测到Ubuntu系统，使用service命令管理Docker")
+		color.Notice.Println("执行：service docker restart ...")
+		command := receiver.Command("service", "docker", "restart")
+		fmt.Println(string(command))
+
+	default: // systemctl
+		color.Notice.Println("使用systemctl管理Docker服务")
+		color.Notice.Println("执行：systemctl daemon-reload ...")
+		command := receiver.Command("systemctl", "daemon-reload")
+		fmt.Println(string(command))
+
 		color.Notice.Println("执行：systemctl restart docker ...")
 		command = receiver.Command("systemctl", "restart", "docker")
 		fmt.Println(string(command))
 	}
 
 	color.Notice.Println("执行：docker info ...")
-	command = receiver.Command("docker", "info")
+	command := receiver.Command("docker", "info")
 	fmt.Println(string(command))
 }
 
@@ -297,18 +326,42 @@ func (receiver Linux) parseCommand(command string) map[string]string {
 	return params
 }
 
-// 检查docker 是否是snap 安装的
-func (receiver Linux) isSnap() bool {
-	// 检查 snap 命令是否存在
-	_, err := exec.LookPath("snap")
-	if err != nil {
-		return false
+// getDockerServiceType 检测Docker服务管理方式
+// 返回: "snap", "service", "systemctl"
+func (receiver Linux) getDockerServiceType() string {
+	utils := Utils.Utils{}
+
+	// 首先检查是否为snap安装
+	if isSnap, _ := utils.IsSnapDocker(); isSnap {
+		return "snap"
 	}
 
-	// 执行 snap list 命令并检查 docker 是否存在
-	output := receiver.Command("bash", "-c", "snap list | grep docker")
-	if strings.TrimSpace(string(output)) == "" {
-		return false
+	// 检查是否为Ubuntu系统
+	if utils.IsRunningOnUbuntu() {
+		// 检查systemctl是否可用且Docker服务存在
+		if _, err := exec.LookPath("systemctl"); err == nil {
+			// 检查docker服务是否存在于systemd中
+			if out, err := exec.Command("systemctl", "list-unit-files", "docker.service").Output(); err == nil {
+				if strings.Contains(string(out), "docker.service") {
+					return "systemctl"
+				}
+			}
+		}
+
+		// 检查service命令是否可用
+		if _, err := exec.LookPath("service"); err == nil {
+			// 检查docker服务是否存在
+			if out, err := exec.Command("service", "--status-all").Output(); err == nil {
+				if strings.Contains(string(out), "docker") {
+					return "service"
+				}
+			}
+		}
+
+		// 默认尝试systemctl（对于较新的Ubuntu版本）
+		return "systemctl"
 	}
-	return true
+
+	// 非Ubuntu系统，默认使用systemctl
+	return "systemctl"
 }

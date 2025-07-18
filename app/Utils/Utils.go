@@ -84,3 +84,17 @@ func (receiver Utils) IsSnapDocker() (bool, error) {
 
 	return true, nil
 }
+
+// IsRunningOnUbuntu 检测是否运行在Ubuntu系统上
+// 通过检查特定的文件和内容来判断
+// 返回: true表示运行在Ubuntu系统上
+func (receiver Utils) IsRunningOnUbuntu() bool {
+	// 检查 /etc/os-release 文件是否存在
+	if content, err := os.ReadFile("/etc/os-release"); err == nil {
+		// 检查文件内容中是否包含 "Ubuntu"
+		if strings.Contains(string(content), "Ubuntu") {
+			return true
+		}
+	}
+	return false
+}
