@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"time"
 
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
@@ -110,63 +109,8 @@ func (receiver Linux) containsMirror(url string, mirrors []any) bool {
 }
 
 func (receiver Linux) reloadDocker() {
-
-	is := Lib.Ask{}.ConfirmationQuestion("是否重新加载Docker配置文件（重启Docker）已便生效配置？，默认:n [y/n] ", false)
-
-	if !is {
-		color.Warn.Println("未重新加载启动Docker，请手动执行以下命令以便生效！！！")
-
-		// 根据系统类型显示相应的手动命令
-		serviceType := receiver.getDockerServiceType()
-		switch serviceType {
-		case "snap":
-			color.Warn.Println("systemctl daemon-reload && systemctl restart snap.docker.dockerd")
-		case "service":
-			color.Warn.Println("service docker restart")
-		default: // systemctl
-			color.Warn.Println("systemctl daemon-reload && systemctl restart docker")
-		}
-		return
-	}
-
-	color.Notice.Println("即将重新加载Docker配置，并且重启Docker")
-
-	// 获取Docker服务管理方式
-	serviceType := receiver.getDockerServiceType()
-
-	switch serviceType {
-	case "snap":
-		color.Notice.Println("检测到Docker通过Snap安装")
-		color.Notice.Println("执行：systemctl daemon-reload ...")
-		command := receiver.Command("systemctl", "daemon-reload")
-		fmt.Println(string(command))
-
-		color.Notice.Println("执行：systemctl restart snap.docker.dockerd ...")
-		command = receiver.Command("systemctl", "restart", "snap.docker.dockerd")
-		fmt.Println(string(command))
-		// 延迟一秒再继续，不要太快否则会提示错误，虽然没问题，但是用户可能不这么认为
-		time.Sleep(1 * time.Second)
-
-	case "service":
-		color.Notice.Println("检测到Ubuntu系统，使用service命令管理Docker")
-		color.Notice.Println("执行：service docker restart ...")
-		command := receiver.Command("service", "docker", "restart")
-		fmt.Println(string(command))
-
-	default: // systemctl
-		color.Notice.Println("使用systemctl管理Docker服务")
-		color.Notice.Println("执行：systemctl daemon-reload ...")
-		command := receiver.Command("systemctl", "daemon-reload")
-		fmt.Println(string(command))
-
-		color.Notice.Println("执行：systemctl restart docker ...")
-		command = receiver.Command("systemctl", "restart", "docker")
-		fmt.Println(string(command))
-	}
-
-	color.Notice.Println("执行：docker info ...")
-	command := receiver.Command("docker", "info")
-	fmt.Println(string(command))
+	dockerUtils := Utils.DockerUtils{}
+	dockerUtils.ReloadDocker()
 }
 
 func (receiver Linux) removeMirror(url string, mirrors []any) []any {
@@ -546,6 +490,16 @@ func (receiver Linux) applyDNSFix(config map[string]any, recommendedDNS []string
 
 		config["dns"] = dnsInterface
 		color.Success.Printf("✅ 已配置DNS服务器: %v\n", workingDNS)
+
+		// 写入配置文件
+		if err := receiver.writeConfig(config); err != nil {
+			color.Error.Printf("❌ 写入配置失败: %v\n", err)
+		} else {
+			color.Success.Println("✅ DNS配置已保存到Docker配置文件")
+			// DNS配置完成后使用专用重启方法
+			dockerUtils := Utils.DockerUtils{}
+			dockerUtils.ReloadDockerAfterDNSConfig()
+		}
 	} else {
 		color.Error.Println("❌ 所有推荐的DNS服务器都不可用，请检查网络连接")
 	}
@@ -562,5 +516,15 @@ func (receiver Linux) optimizeDNSConfig(config map[string]any, workingDNS []stri
 
 		config["dns"] = dnsInterface
 		color.Success.Printf("✅ 已优化DNS配置，保留: %v\n", workingDNS)
+
+		// 写入配置文件
+		if err := receiver.writeConfig(config); err != nil {
+			color.Error.Printf("❌ 写入配置失败: %v\n", err)
+		} else {
+			color.Success.Println("✅ 优化后的DNS配置已保存")
+			// DNS配置完成后使用专用重启方法
+			dockerUtils := Utils.DockerUtils{}
+			dockerUtils.ReloadDockerAfterDNSConfig()
+		}
 	}
 }
