@@ -145,11 +145,11 @@ func (receiver DNSCheck) performDNSCheck(checker ConfigMirrorPkg.Linux, config m
 			receiver.suggestDNSFix(checker, config, dockerUtils)
 		} else {
 			color.Success.Println("✅ Docker DNS配置正常")
-
-			// 即使DNS配置正常，也进行Docker实际拉取测试
-			receiver.performDockerPullTest(dockerUtils)
 		}
 	}
+
+	// 即使DNS配置正常，也进行Docker实际拉取测试
+	receiver.performDockerPullTest(dockerUtils)
 }
 
 // 以下方法重用ConfigMirror.Linux中的DNS检查逻辑
