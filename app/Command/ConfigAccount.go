@@ -42,6 +42,11 @@ func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
 		return
 	}
 
+	receiver.runInternal(cmd, args)
+}
+
+// runInternal 内部执行方法，跳过Docker检查（用于Config命令调用）
+func (receiver ConfigAccount) runInternal(cmd *cobra.Command, args []string) {
 	//color.Info.Println(receiver.GetUse())
 
 	question := Lib.Ask{}.ConfirmationQuestion("<warn>您确认已经在毫秒镜像注册账号? 默认:n [y/n] </>", false)

@@ -26,6 +26,11 @@ func (receiver Linux) Run(cmd *cobra.Command, args []string) {
 		return
 	}
 
+	receiver.RunInternal(cmd, args)
+}
+
+// RunInternal 内部执行方法，跳过Docker检查（用于Config命令调用）
+func (receiver Linux) RunInternal(cmd *cobra.Command, args []string) {
 	path, err := receiver.getConfigFilePath()
 	if err != nil {
 		color.Errorln("文件不存在，路径：%s", path)

@@ -27,12 +27,17 @@ func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
 		return
 	}
 
+	receiver.runInternal(cmd, args)
+}
+
+// runInternal 内部执行方法，跳过Docker检查（用于Config命令调用）
+func (receiver ConfigMirror) runInternal(cmd *cobra.Command, args []string) {
 	// 检查是否是群晖系统
 	isRunningOnSynology := Utils.Utils{}.IsRunningOnSynology()
 	if isRunningOnSynology {
 		// 运行在群晖系统上
-		ConfigMirror2.Synology{}.Run(cmd, args)
+		ConfigMirror2.Synology{}.RunInternal(cmd, args)
 	} else {
-		ConfigMirror2.Linux{}.Run(cmd, args)
+		ConfigMirror2.Linux{}.RunInternal(cmd, args)
 	}
 }

@@ -50,13 +50,13 @@ func (receiver Config) Run(cmd *cobra.Command, args []string) {
 	color.Info.Println("🚀 开始一键配置毫秒镜像...")
 	color.Comment.Println("此过程将依次配置镜像加速和账号认证")
 
-	// 步骤1: 配置镜像加速
+	// 步骤1: 配置镜像加速（跳过Docker检查）
 	color.Info.Println("\n📦 第1步: 配置镜像加速...")
-	ConfigMirror{}.Run(cmd, args)
+	ConfigMirror{}.runInternal(cmd, args)
 
-	// 步骤2: 配置账号认证
+	// 步骤2: 配置账号认证（跳过Docker检查）
 	color.Info.Println("\n🔐 第2步: 配置账号认证...")
-	ConfigAccount{}.Run(cmd, args)
+	ConfigAccount{}.runInternal(cmd, args)
 
 	color.Success.Println("\n🎉 一键配置完成！")
 	color.Notice.Println("现在您可以享受毫秒级的Docker镜像下载体验了！")

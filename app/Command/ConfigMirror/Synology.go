@@ -18,6 +18,11 @@ func (receiver Synology) Run(cmd *cobra.Command, args []string) {
 		return
 	}
 
+	receiver.RunInternal(cmd, args)
+}
+
+// RunInternal 内部执行方法，跳过Docker检查（用于Config命令调用）
+func (receiver Synology) RunInternal(cmd *cobra.Command, args []string) {
 	// 检查是否是群晖系统
 	color.Info.Printf("群晖系统内核：%s 平台：%s 版本：%s", Utils.Synology{}.GetDSMVersion(), Utils.Synology{}.GetPlatform(), Utils.Synology{}.GetDSMVersion())
 
