@@ -22,6 +22,11 @@ func (receiver RemoveMirror) GetLong() string {
 }
 
 func (receiver RemoveMirror) Run(cmd *cobra.Command, args []string) {
+	// 检查Docker v2 API协议支持
+	dockerUtils := Utils.DockerUtils{}
+	if !dockerUtils.ValidateDockerV2Support() {
+		return
+	}
 
 	// 检查是否是群晖系统
 	isRunningOnSynology := Utils.Utils{}.IsRunningOnSynology()

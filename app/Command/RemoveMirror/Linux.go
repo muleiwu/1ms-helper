@@ -4,21 +4,28 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gookit/color"
-	"github.com/spf13/cobra"
-	"mliev.com/1ms-helper/app/Lib"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/gookit/color"
+	"github.com/spf13/cobra"
+	"mliev.com/1ms-helper/app/Lib"
+	"mliev.com/1ms-helper/app/Utils"
 )
 
 type Linux struct {
 }
 
 func (receiver Linux) Run(cmd *cobra.Command, args []string) {
+	// 检查Docker v2 API协议支持
+	dockerUtils := Utils.DockerUtils{}
+	if !dockerUtils.ValidateDockerV2Support() {
+		return
+	}
 
 	path, err := receiver.getConfigFilePath()
 	if err != nil {

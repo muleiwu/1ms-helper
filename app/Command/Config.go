@@ -9,6 +9,7 @@ package Command
 import (
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
+	"mliev.com/1ms-helper/app/Utils"
 )
 
 // Config 一键配置命令结构体
@@ -40,6 +41,12 @@ func (receiver Config) GetLong() string {
 
 // Run 执行一键配置命令
 func (receiver Config) Run(cmd *cobra.Command, args []string) {
+	// 检查Docker v2 API协议支持
+	dockerUtils := Utils.DockerUtils{}
+	if !dockerUtils.ValidateDockerV2Support() {
+		return
+	}
+
 	color.Info.Println("🚀 开始一键配置毫秒镜像...")
 	color.Comment.Println("此过程将依次配置镜像加速和账号认证")
 

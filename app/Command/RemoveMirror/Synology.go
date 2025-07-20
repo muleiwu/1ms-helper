@@ -1,16 +1,23 @@
 package ConfigMirror
 
 import (
+	"os/exec"
+
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
 	"mliev.com/1ms-helper/app/Utils"
-	"os/exec"
 )
 
 type Synology struct {
 }
 
 func (receiver Synology) Run(cmd *cobra.Command, args []string) {
+	// 检查Docker v2 API协议支持
+	dockerUtils := Utils.DockerUtils{}
+	if !dockerUtils.ValidateDockerV2Support() {
+		return
+	}
+
 	// 检查是否是群晖系统
 	color.Info.Printf("群晖系统内核：%s 平台：%s 版本：%s", Utils.Synology{}.GetDSMVersion(), Utils.Synology{}.GetPlatform(), Utils.Synology{}.GetDSMVersion())
 

@@ -12,6 +12,8 @@ import (
 
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
+
+	"mliev.com/1ms-helper/app/Utils"
 )
 
 // Check 检查命令结构体
@@ -43,6 +45,12 @@ func (receiver Check) GetLong() string {
 
 // Run 执行检查命令
 func (receiver Check) Run(cmd *cobra.Command, args []string) {
+	// 检查Docker v2 API协议支持
+	dockerUtils := Utils.DockerUtils{}
+	if !dockerUtils.ValidateDockerV2Support() {
+		return
+	}
+
 	color.Info.Println("🔍 开始检查毫秒镜像连接状态...")
 
 	// 检查网络连通性

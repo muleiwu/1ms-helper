@@ -52,6 +52,12 @@ func (receiver DNSCheck) GetLong() string {
 
 // Run 执行DNS检查和修复命令
 func (receiver DNSCheck) Run(cmd *cobra.Command, args []string) {
+	// 检查Docker v2 API协议支持
+	dockerUtils := Utils.DockerUtils{}
+	if !dockerUtils.ValidateDockerV2Support() {
+		return
+	}
+
 	color.Info.Println("🔍 开始Docker DNS配置检查...")
 
 	// 检查操作系统支持
@@ -62,7 +68,6 @@ func (receiver DNSCheck) Run(cmd *cobra.Command, args []string) {
 	}
 
 	// 使用统一的Docker工具类检查状态
-	dockerUtils := Utils.DockerUtils{}
 	if err := dockerUtils.CheckDockerStatus(); err != nil {
 		color.Error.Printf("❌ Docker状态检查失败: %v\n", err)
 		return

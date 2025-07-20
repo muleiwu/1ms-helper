@@ -20,6 +20,11 @@ type Linux struct {
 }
 
 func (receiver Linux) Run(cmd *cobra.Command, args []string) {
+	// 检查Docker v2 API协议支持
+	dockerUtils := Utils.DockerUtils{}
+	if !dockerUtils.ValidateDockerV2Support() {
+		return
+	}
 
 	path, err := receiver.getConfigFilePath()
 	if err != nil {

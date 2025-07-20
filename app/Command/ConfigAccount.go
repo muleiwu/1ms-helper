@@ -6,15 +6,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gookit/color"
-	"github.com/spf13/cobra"
 	"io/ioutil"
-	"mliev.com/1ms-helper/app/Lib"
-	"mliev.com/1ms-helper/app/Utils"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/gookit/color"
+	"github.com/spf13/cobra"
+	"mliev.com/1ms-helper/app/Lib"
+	"mliev.com/1ms-helper/app/Utils"
 )
 
 type ConfigAccount struct {
@@ -33,6 +34,12 @@ func (receiver ConfigAccount) GetLong() string {
 }
 
 func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
+	// 检查Docker v2 API协议支持
+	dockerUtils := Utils.DockerUtils{}
+	if !dockerUtils.ValidateDockerV2Support() {
+		return
+	}
+
 	//color.Info.Println(receiver.GetUse())
 
 	question := Lib.Ask{}.ConfirmationQuestion("<warn>您确认已经在毫秒镜像注册账号? 默认:n [y/n] </>", false)

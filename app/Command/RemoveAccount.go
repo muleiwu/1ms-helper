@@ -4,11 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"runtime"
+
 	"github.com/spf13/cobra"
 	RemoveMirror2 "mliev.com/1ms-helper/app/Command/RemoveMirror"
 	"mliev.com/1ms-helper/app/Utils"
-	"os"
-	"runtime"
 )
 
 type RemoveAccount struct {
@@ -27,6 +28,11 @@ func (receiver RemoveAccount) GetLong() string {
 }
 
 func (receiver RemoveAccount) Run(cmd *cobra.Command, args []string) {
+	// 检查Docker v2 API协议支持
+	dockerUtils := Utils.DockerUtils{}
+	if !dockerUtils.ValidateDockerV2Support() {
+		return
+	}
 
 	// 检查是否是群晖系统
 	isRunningOnSynology := Utils.Utils{}.IsRunningOnSynology()
