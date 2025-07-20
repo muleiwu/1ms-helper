@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"time"
 
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
@@ -56,6 +58,7 @@ func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
+	color.Notice.Println("正在验证账号信息，请稍候...")
 	err := receiver.testLogin(account, password)
 	if err != nil {
 		color.Error.Println(err.Error())
@@ -64,7 +67,9 @@ func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
 }
 
 func (receiver ConfigAccount) testLogin(account, password string) error {
-	client := &http.Client{}
+	client := &http.Client{
+		Timeout: 30 * time.Second, // 设置30秒超时
+	}
 
 	// Create the request
 	req, err := http.NewRequest("GET", "https://1ms.run/openapi/v1/auth/token", nil)
@@ -93,7 +98,15 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 	// Make the request
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("request failed: %v", err)
+		// 检查是否是超时错误
+		if strings.Contains(err.Error(), "timeout") || strings.Contains(err.Error(), "deadline") {
+			return fmt.Errorf("网络请求超时，请检查网络连接或稍后重试")
+		}
+		// 检查是否是DNS解析错误
+		if strings.Contains(err.Error(), "no such host") {
+			return fmt.Errorf("无法连接到1ms.run服务器，请检查网络连接")
+		}
+		return fmt.Errorf("网络请求失败: %v", err)
 	}
 	defer resp.Body.Close()
 
@@ -105,18 +118,38 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 
 	// Check status code
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("request failed with status %d: %s", resp.StatusCode, string(body))
+		switch resp.StatusCode {
+		case http.StatusUnauthorized:
+			return fmt.Errorf("账号或密码错误，请检查后重试")
+		case http.StatusForbidden:
+			return fmt.Errorf("账号被禁用或无权限访问")
+		case http.StatusNotFound:
+			return fmt.Errorf("服务接口不存在，请联系技术支持")
+		case http.StatusInternalServerError:
+			return fmt.Errorf("服务器内部错误，请稍后重试")
+		case http.StatusServiceUnavailable:
+			return fmt.Errorf("服务暂时不可用，请稍后重试")
+		default:
+			return fmt.Errorf("登录验证失败 (状态码: %d): %s", resp.StatusCode, string(body))
+		}
 	}
 
 	// Parse JSON response
 	var result map[string]any
 	if err := json.Unmarshal(body, &result); err != nil {
-		return fmt.Errorf("failed to parse JSON response: %v", err)
+		return fmt.Errorf("服务器响应格式错误: %v", err)
 	}
 
 	// Check for token
 	if token, ok := result["token"].(string); !ok || token == "" {
-		return fmt.Errorf("login failed")
+		// 检查是否有错误信息
+		if errMsg, exists := result["message"].(string); exists && errMsg != "" {
+			return fmt.Errorf("登录失败: %s", errMsg)
+		}
+		if errMsg, exists := result["error"].(string); exists && errMsg != "" {
+			return fmt.Errorf("登录失败: %s", errMsg)
+		}
+		return fmt.Errorf("登录失败: 账号或密码错误")
 	}
 
 	config, err := receiver.readConfig()
