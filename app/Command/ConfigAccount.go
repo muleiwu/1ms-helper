@@ -1,19 +1,17 @@
 package Command
 
 import (
-	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/ioutil"
-	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 
+	"github.com/go-resty/resty/v2"
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
 	"mliev.com/1ms-helper/app/Lib"
@@ -72,36 +70,16 @@ func (receiver ConfigAccount) runInternal(cmd *cobra.Command, args []string) {
 }
 
 func (receiver ConfigAccount) testLogin(account, password string) error {
-	client := &http.Client{
-		Timeout: 30 * time.Second, // 设置30秒超时
-	}
+	// 创建 resty 客户端
+	client := resty.New()
+	client.SetTimeout(30 * time.Second) // 设置30秒超时
 
-	// Create the request
-	req, err := http.NewRequest("GET", "https://1ms.run/openapi/v1/auth/token", nil)
-	if err != nil {
-		return fmt.Errorf("request creation failed: %v", err)
-	}
+	// 构建请求
+	resp, err := client.R().
+		SetBasicAuth(account, password).   // 设置 Basic Auth
+		SetQueryParam("account", account). // 添加查询参数
+		Get("https://1ms.run/openapi/v1/auth/token")
 
-	// Set Basic Auth header
-	auth := account + ":" + password
-	basicAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte(auth))
-	req.Header.Add("Authorization", basicAuth)
-
-	// Add query parameters
-	q := req.URL.Query()
-	q.Add("account", account)
-	req.URL.RawQuery = q.Encode()
-
-	// Skip SSL verification (equivalent to verify => false in Guzzle)
-	// Note: This is insecure and should only be used for testing
-	// In production, you should properly handle certificates
-	transport := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: false},
-	}
-	client.Transport = transport
-
-	// Make the request
-	resp, err := client.Do(req)
 	if err != nil {
 		// 检查是否是超时错误
 		if strings.Contains(err.Error(), "timeout") || strings.Contains(err.Error(), "deadline") {
@@ -113,39 +91,36 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 		}
 		return fmt.Errorf("网络请求失败: %v", err)
 	}
-	defer resp.Body.Close()
 
-	// Read response body
-	body, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return fmt.Errorf("failed to read response body: %v", err)
-	}
+	// 获取响应体
+	body := resp.Body()
+	statusCode := resp.StatusCode()
 
-	// Check status code
-	if resp.StatusCode != http.StatusOK {
-		switch resp.StatusCode {
-		case http.StatusUnauthorized:
+	// 检查状态码
+	if statusCode != 200 {
+		switch statusCode {
+		case 401:
 			return fmt.Errorf("账号或密码错误，请检查后重试")
-		case http.StatusForbidden:
+		case 403:
 			return fmt.Errorf("账号被禁用或无权限访问")
-		case http.StatusNotFound:
+		case 404:
 			return fmt.Errorf("服务接口不存在，请联系技术支持")
-		case http.StatusInternalServerError:
+		case 500:
 			return fmt.Errorf("服务器内部错误，请稍后重试")
-		case http.StatusServiceUnavailable:
+		case 503:
 			return fmt.Errorf("服务暂时不可用，请稍后重试")
 		default:
-			return fmt.Errorf("登录验证失败 (状态码: %d): %s", resp.StatusCode, string(body))
+			return fmt.Errorf("登录验证失败 (状态码: %d): %s", statusCode, string(body))
 		}
 	}
 
-	// Parse JSON response
+	// 解析 JSON 响应
 	var result map[string]any
 	if err := json.Unmarshal(body, &result); err != nil {
 		return fmt.Errorf("服务器响应格式错误: %v", err)
 	}
 
-	// Check for token
+	// 检查 token
 	if token, ok := result["token"].(string); !ok || token == "" {
 		// 检查是否有错误信息
 		if errMsg, exists := result["message"].(string); exists && errMsg != "" {
