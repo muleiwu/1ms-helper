@@ -64,7 +64,7 @@ func (receiver ConfigAccount) runInternal(cmd *cobra.Command, args []string) {
 	color.Notice.Println("正在验证账号信息，请稍候...")
 	err := receiver.testLogin(account, password)
 	if err != nil {
-		color.Error.Println(err.Error())
+		color.Error.Println(fmt.Sprintf("配置失败: %s", err.Error()))
 		os.Exit(1)
 	}
 }
@@ -134,7 +134,7 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 
 	config, err := receiver.readConfig()
 	if err != nil {
-		return err
+		return errors.New(fmt.Sprintf("配置文件读取失败: %s", err.Error()))
 	}
 
 	auths, is := config["auths"].(map[string]any)
@@ -217,7 +217,7 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 
 	err = receiver.writeConfig(config)
 	if err != nil {
-		return err
+		return errors.New(fmt.Sprintf("配置文件写入失败: %s", err.Error()))
 	}
 
 	color.Success.Println("账号配置成功")
