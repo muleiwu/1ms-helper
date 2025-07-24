@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"os/user"
+
 	"github.com/go-resty/resty/v2"
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
@@ -319,9 +321,9 @@ func (receiver ConfigAccount) readConfig() (map[string]any, error) {
 func (receiver ConfigAccount) getConfigFilePath() (string, error) {
 	switch runtime.GOOS {
 	case "windows":
-		return receiver.getWindowsConfigFilePath(), nil
+		return receiver.getWindowsConfigFilePath()
 	case "darwin":
-		return receiver.getDarwinConfigFilePath(), nil
+		return receiver.getDarwinConfigFilePath()
 	case "linux":
 		return receiver.getLinuxConfigFilePath()
 	default:
@@ -329,44 +331,168 @@ func (receiver ConfigAccount) getConfigFilePath() (string, error) {
 	}
 }
 
-func (receiver ConfigAccount) getWindowsConfigFilePath() string {
+func (receiver ConfigAccount) getWindowsConfigFilePath() (string, error) {
 	// 获取windows当前用户的主目录
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		panic(err)
-
+		return "", err
 	}
 	// 拼接配置文件路径
-	return homeDir + "\\.docker\\config.json"
+	return homeDir + "\\.docker\\config.json", nil
 }
 
 func (receiver ConfigAccount) getLinuxConfigFilePath() (string, error) {
+	// 尝试多种方法获取用户主目录
+	homeDir, err := receiver.getLinuxUserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("获取用户主目录失败: %s", err.Error())
+	}
+
+	// 检测Docker安装方式并返回对应的配置文件路径
+	isSnapDocker, err := Utils.Utils{}.IsSnapDocker()
+	if err != nil {
+		color.Warn.Println(fmt.Sprintf("检测Snap Docker安装状态失败: %s\n提示: 这可能是因为系统不支持snap或权限不足", err.Error()))
+	}
+
+	var configPath string
+	if isSnapDocker {
+		configPath = fmt.Sprintf("%s/snap/docker/current/.docker/config.json", homeDir)
+		color.Info.Printf("检测到Snap安装的Docker，使用配置路径: %s\n", configPath)
+	} else {
+		configPath = homeDir + "/.docker/config.json"
+		color.Info.Printf("使用标准Docker配置路径: %s\n", configPath)
+	}
+
+	return configPath, nil
+}
+
+// getLinuxUserHomeDir 获取Linux用户主目录的多种方法
+func (receiver ConfigAccount) getLinuxUserHomeDir() (string, error) {
+	var homeDir string
+	var lastErr error
+
+	// 方法1: 使用环境变量 $HOME (最常用和可靠的方法)
+	if homeDir = os.Getenv("HOME"); homeDir != "" {
+		// 验证目录是否存在且可访问
+		if info, err := os.Stat(homeDir); err == nil && info.IsDir() {
+			return homeDir, nil
+		} else {
+			lastErr = fmt.Errorf("$HOME环境变量指向的目录不存在或不可访问: %s", homeDir)
+		}
+	}
+
+	// 方法2: 使用Go标准库方法
+	if homeDir, err := os.UserHomeDir(); err == nil {
+		// 验证目录是否存在且可访问
+		if info, err := os.Stat(homeDir); err == nil && info.IsDir() {
+			return homeDir, nil
+		} else {
+			lastErr = fmt.Errorf("os.UserHomeDir()返回的目录不存在或不可访问: %s", homeDir)
+		}
+	} else {
+		lastErr = fmt.Errorf("os.UserHomeDir()调用失败: %v", err)
+	}
+
+	// 方法3: 通过当前用户信息获取
+	if homeDir, err := receiver.getHomeDirFromUser(); err == nil {
+		// 验证目录是否存在且可访问
+		if info, err := os.Stat(homeDir); err == nil && info.IsDir() {
+			return homeDir, nil
+		} else {
+			lastErr = fmt.Errorf("用户信息获取的主目录不存在或不可访问: %s", homeDir)
+		}
+	} else {
+		lastErr = fmt.Errorf("通过用户信息获取主目录失败: %v", err)
+	}
+
+	// 方法4: 通过解析/etc/passwd文件获取（最后的备用方案）
+	if homeDir, err := receiver.getHomeDirFromPasswd(); err == nil {
+		// 验证目录是否存在且可访问
+		if info, err := os.Stat(homeDir); err == nil && info.IsDir() {
+			return homeDir, nil
+		} else {
+			lastErr = fmt.Errorf("/etc/passwd中的主目录不存在或不可访问: %s", homeDir)
+		}
+	} else {
+		lastErr = fmt.Errorf("解析/etc/passwd文件失败: %v", err)
+	}
+
+	// 所有方法都失败了，返回详细的错误信息
+	return "", fmt.Errorf(`无法获取用户主目录，已尝试以下方法均失败:
+1. 环境变量 $HOME
+2. Go标准库 os.UserHomeDir()
+3. 系统用户信息查询
+4. 解析 /etc/passwd 文件
+
+最后一个错误: %v
+
+故障排除建议:
+- 检查 $HOME 环境变量是否正确设置: echo $HOME
+- 确认当前用户有权限访问主目录
+- 检查文件系统是否正常挂载
+- 确认系统用户配置正常: id $(whoami)`, lastErr)
+}
+
+func (receiver ConfigAccount) getDarwinConfigFilePath() (string, error) {
 	// 获取当前用户的主目录
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
-	}
-
-	isSnapDocker, err := Utils.Utils{}.IsSnapDocker()
-	if err != nil {
-		return "", err
-	}
-
-	if isSnapDocker {
-		return fmt.Sprintf("%s/snap/docker/current/.docker/config.json", homeDir), nil
 	}
 
 	// 拼接配置文件路径
 	return homeDir + "/.docker/config.json", nil
 }
 
-func (receiver ConfigAccount) getDarwinConfigFilePath() string {
-	// 获取当前用户的主目录
-	homeDir, err := os.UserHomeDir()
+// getHomeDirFromUser 通过系统用户信息获取主目录
+func (receiver ConfigAccount) getHomeDirFromUser() (string, error) {
+	// 获取当前用户信息
+	currentUser, err := user.Current()
 	if err != nil {
-		panic(err)
+		return "", fmt.Errorf("获取当前用户信息失败: %v", err)
 	}
 
-	// 拼接配置文件路径
-	return homeDir + "/.docker/config.json"
+	if currentUser.HomeDir == "" {
+		return "", fmt.Errorf("用户信息中主目录为空")
+	}
+
+	return currentUser.HomeDir, nil
+}
+
+// getHomeDirFromPasswd 通过解析/etc/passwd文件获取主目录
+func (receiver ConfigAccount) getHomeDirFromPasswd() (string, error) {
+	// 获取当前用户ID
+	currentUser, err := user.Current()
+	if err != nil {
+		return "", fmt.Errorf("获取当前用户信息失败: %v", err)
+	}
+
+	// 读取/etc/passwd文件
+	content, err := os.ReadFile("/etc/passwd")
+	if err != nil {
+		return "", fmt.Errorf("读取/etc/passwd文件失败: %v", err)
+	}
+
+	// 解析文件内容，查找当前用户的条目
+	lines := strings.Split(string(content), "\n")
+	for _, line := range lines {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+
+		// passwd文件格式: username:password:uid:gid:gecos:home:shell
+		fields := strings.Split(line, ":")
+		if len(fields) >= 6 {
+			// 检查用户名或UID是否匹配
+			if fields[0] == currentUser.Username || fields[2] == currentUser.Uid {
+				homeDir := fields[5]
+				if homeDir == "" {
+					return "", fmt.Errorf("在/etc/passwd中找到用户 %s，但主目录字段为空", currentUser.Username)
+				}
+				return homeDir, nil
+			}
+		}
+	}
+
+	return "", fmt.Errorf("在/etc/passwd中未找到用户 %s (UID: %s)", currentUser.Username, currentUser.Uid)
 }
