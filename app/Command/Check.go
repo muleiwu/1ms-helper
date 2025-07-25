@@ -89,7 +89,7 @@ func (receiver Check) checkNetworkConnectivity() error {
 		{"quay.1ms.run", "Quay.io 镜像"},
 		{"gcr.1ms.run", "GCR 镜像"},
 		{"ghcr.1ms.run", "GHCR 镜像"},
-		{"ks8.1ms.run", "K8s 镜像"},
+		{"k8s.1ms.run", "K8s 镜像"},
 		{"nvcr.1ms.run", "NVIDIA 镜像"},
 		{"mcr.1ms.run", "Microsoft 镜像"},
 		{"elastic.1ms.run", "Elastic 镜像"},
