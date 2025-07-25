@@ -12,6 +12,7 @@ import (
 	"net"
 	"os/exec"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/gookit/color"
@@ -171,21 +172,71 @@ func (receiver Check) checkDNSResolution(domain string) error {
 
 // checkConnectivity 检查网络连通性
 func (receiver Check) checkConnectivity(domain string) error {
-	// 尝试ping域名（限制为1次，减少检查时间）
-
-	if runtime.GOOS == "windows" {
-		cmd := exec.Command("ping", "-c", "1", "-W", "3000", domain)
-		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("ping失败，可能网络不通或主机配置了防火墙")
-		}
+	// 首先尝试 TCP 连接检查（更可靠，适用于 HTTP 服务）
+	if err := receiver.checkTCPConnectivity(domain); err == nil {
 		return nil
 	}
 
-	cmd := exec.Command("ping", "-c", "1", "-W", "3", domain)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("ping失败，可能网络不通或主机配置了防火墙")
+	// TCP 连接失败时，尝试 ping 检查
+	return receiver.checkPingConnectivity(domain)
+}
+
+// checkTCPConnectivity 通过 TCP 连接检查网络连通性
+func (receiver Check) checkTCPConnectivity(domain string) error {
+	// 尝试连接常用的 HTTP 端口
+	ports := []string{"443", "80"}
+
+	for _, port := range ports {
+		address := fmt.Sprintf("%s:%s", domain, port)
+		conn, err := net.DialTimeout("tcp", address, 3*time.Second)
+		if err == nil {
+			conn.Close()
+			return nil
+		}
 	}
-	return nil
+
+	return fmt.Errorf("TCP连接失败，无法连接到端口443和80")
+}
+
+// checkPingConnectivity 通过 ping 检查网络连通性
+func (receiver Check) checkPingConnectivity(domain string) error {
+	utils := Utils.Utils{}
+
+	var output []byte
+	var err error
+
+	// 根据操作系统使用不同的 ping 参数
+	switch runtime.GOOS {
+	case "windows":
+		// Windows: -n 指定次数, -w 指定超时(毫秒)
+		output, err = utils.Command("ping", "-n", "1", "-w", "3000", domain)
+	default:
+		// Linux/macOS: -c 指定次数, -W 指定超时(秒)
+		output, err = utils.Command("ping", "-c", "1", "-W", "3", domain)
+	}
+
+	if err != nil {
+		// 提供更详细的错误信息
+		if strings.Contains(err.Error(), "not found") || strings.Contains(err.Error(), "executable file not found") {
+			return fmt.Errorf("ping 命令不可用")
+		}
+		return fmt.Errorf("ping 失败: %v", err)
+	}
+
+	// 检查 ping 输出结果
+	outputStr := string(output)
+	switch runtime.GOOS {
+	case "windows":
+		if strings.Contains(outputStr, "TTL=") || strings.Contains(outputStr, "时间=") {
+			return nil
+		}
+	default:
+		if strings.Contains(outputStr, "ttl=") || strings.Contains(outputStr, "time=") {
+			return nil
+		}
+	}
+
+	return fmt.Errorf("ping 无响应，可能网络不通或主机配置了防火墙")
 }
 
 // checkDockerConfig 检查Docker配置
