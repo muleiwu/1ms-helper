@@ -7,8 +7,11 @@ Check 命令用于检查与毫秒镜像的连接状态和配置信息
 package Command
 
 import (
+	"context"
 	"fmt"
+	"net"
 	"os/exec"
+	"time"
 
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
@@ -38,6 +41,7 @@ func (receiver Check) GetLong() string {
 • Docker配置是否正确
 • 认证信息是否有效
 • 镜像加速是否生效
+• DNS解析状态
 
 使用示例：
   1ms-helper check`
@@ -58,7 +62,7 @@ func (receiver Check) Run(cmd *cobra.Command, args []string) {
 		color.Error.Printf("❌ 网络连接检查失败: %v\n", err)
 		return
 	}
-	color.Success.Println("✅ 网络连接正常")
+	color.Success.Println("✅ 网络连接检查完成")
 
 	// 检查Docker配置
 	if err := receiver.checkDockerConfig(); err != nil {
@@ -72,10 +76,85 @@ func (receiver Check) Run(cmd *cobra.Command, args []string) {
 
 // checkNetworkConnectivity 检查网络连通性
 func (receiver Check) checkNetworkConnectivity() error {
-	// 尝试ping毫秒镜像主域名
-	cmd := exec.Command("ping", "-c", "3", "1ms.run")
+	// 需要检查的域名列表
+	domains := []string{
+		"1ms.run",
+		"docker.1ms.run",
+		"docker.dl.1ms.run",
+		"docker.mrs.1ms.run",
+		"docker-cf.mrs.1ms.run",
+		"quay.mrs.1ms.run",
+		"quay-cf.mrs.1ms.run",
+		"gcr-cf.mrs.1ms.run",
+		"ghcr-cf.mrs.1ms.run",
+	}
+
+	color.Info.Println("检查DNS解析和网络连通性...")
+
+	var hasError bool
+
+	for _, domain := range domains {
+		color.Info.Printf("  正在检查: %s", domain)
+
+		// 检查DNS解析
+		if err := receiver.checkDNSResolution(domain); err != nil {
+			color.Error.Printf("    ❌ DNS解析失败: %v", err)
+			hasError = true
+			continue
+		}
+		color.Success.Printf("    ✅ DNS解析正常")
+
+		// 检查网络连通性
+		if err := receiver.checkConnectivity(domain); err != nil {
+			color.Warn.Printf("    ⚠️  连通性检查: %v", err)
+			hasError = true
+		} else {
+			color.Success.Printf("    ✅ 连通性正常")
+		}
+	}
+
+	if hasError {
+		return fmt.Errorf("部分域名检查失败，请检查网络连接或DNS设置")
+	}
+
+	return nil
+}
+
+// checkDNSResolution 检查DNS解析
+func (receiver Check) checkDNSResolution(domain string) error {
+	// 设置解析超时时间
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	resolver := &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+			d := net.Dialer{
+				Timeout: time.Second * 5,
+			}
+			return d.DialContext(ctx, network, address)
+		},
+	}
+
+	// 尝试解析域名
+	ips, err := resolver.LookupIPAddr(ctx, domain)
+	if err != nil {
+		return fmt.Errorf("解析失败: %v", err)
+	}
+
+	if len(ips) == 0 {
+		return fmt.Errorf("未找到IP地址")
+	}
+
+	return nil
+}
+
+// checkConnectivity 检查网络连通性
+func (receiver Check) checkConnectivity(domain string) error {
+	// 尝试ping域名（限制为1次，减少检查时间）
+	cmd := exec.Command("ping", "-c", "1", "-W", "3000", domain)
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("无法连接到 1ms.run，请检查网络连接")
+		return fmt.Errorf("ping失败，可能网络不通或主机配置了防火墙")
 	}
 	return nil
 }
