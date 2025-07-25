@@ -83,8 +83,9 @@ archives:
     format_overrides:
     - goos: windows
       format: zip
-    # only include the binary executable, exclude README.md and CHANGELOG.md
-    files: []
+    # only include the binary executable, exclude README.md, CHANGELOG.md and CONTRIBUTING.md
+    files:
+      - "none*"
 checksum:
   name_template: 'checksums.txt'
 changelog:
