@@ -59,14 +59,16 @@ func (receiver Check) Run(cmd *cobra.Command, args []string) {
 
 	// 检查网络连通性
 	if err := receiver.checkNetworkConnectivity(); err != nil {
-		color.Error.Printf("❌ 网络连接检查失败: %v\n", err)
+		color.Error.Printf("❌ 网络连接检查失败: %v", err)
+		color.Info.Println()
 		return
 	}
 	color.Success.Println("✅ 网络连接检查完成")
 
 	// 检查Docker配置
 	if err := receiver.checkDockerConfig(); err != nil {
-		color.Warn.Printf("⚠️  Docker配置检查: %v\n", err)
+		color.Warn.Printf("⚠️  Docker配置检查: %v", err)
+		color.Info.Println()
 	} else {
 		color.Success.Println("✅ Docker配置正常")
 	}
@@ -113,7 +115,8 @@ func (receiver Check) checkNetworkConnectivity() error {
 
 		// 检查DNS解析
 		if err := receiver.checkDNSResolution(config.Domain); err != nil {
-			color.Error.Printf("    ❌ DNS解析失败: %v\n", err)
+			color.Error.Printf("    ❌ DNS解析失败: %v", err)
+			color.Info.Println()
 			hasError = true
 			continue
 		}
@@ -121,7 +124,8 @@ func (receiver Check) checkNetworkConnectivity() error {
 
 		// 检查网络连通性
 		if err := receiver.checkConnectivity(config.Domain); err != nil {
-			color.Warn.Printf("    ⚠️  连通性检查: %v\n", err)
+			color.Warn.Printf("    ⚠️  连通性检查: %v", err)
+			color.Info.Println()
 			hasError = true
 		} else {
 			color.Success.Printf("    ✅ 连通性正常\n")
@@ -129,7 +133,7 @@ func (receiver Check) checkNetworkConnectivity() error {
 	}
 
 	if hasError {
-		return fmt.Errorf("部分域名检查失败，请检查网络连接或DNS设置\n")
+		return fmt.Errorf("部分域名检查失败，请检查网络连接或DNS设置")
 	}
 
 	return nil
