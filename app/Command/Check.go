@@ -94,27 +94,27 @@ func (receiver Check) checkNetworkConnectivity() error {
 	var hasError bool
 
 	for _, domain := range domains {
-		color.Info.Printf("  正在检查: %s", domain)
+		color.Info.Printf("  正在检查: %s\n", domain)
 
 		// 检查DNS解析
 		if err := receiver.checkDNSResolution(domain); err != nil {
-			color.Error.Printf("    ❌ DNS解析失败: %v", err)
+			color.Error.Printf("    ❌ DNS解析失败: %v\n", err)
 			hasError = true
 			continue
 		}
-		color.Success.Printf("    ✅ DNS解析正常")
+		color.Success.Printf("    ✅ DNS解析正常\n")
 
 		// 检查网络连通性
 		if err := receiver.checkConnectivity(domain); err != nil {
-			color.Warn.Printf("    ⚠️  连通性检查: %v", err)
+			color.Warn.Printf("    ⚠️  连通性检查: %v\n", err)
 			hasError = true
 		} else {
-			color.Success.Printf("    ✅ 连通性正常")
+			color.Success.Printf("    ✅ 连通性正常\n")
 		}
 	}
 
 	if hasError {
-		return fmt.Errorf("部分域名检查失败，请检查网络连接或DNS设置")
+		return fmt.Errorf("部分域名检查失败，请检查网络连接或DNS设置\n")
 	}
 
 	return nil
@@ -168,7 +168,7 @@ func (receiver Check) checkDockerConfig() error {
 		return fmt.Errorf("Docker未安装或不在PATH中")
 	}
 
-	color.Info.Printf("Docker版本: %s", string(output))
+	color.Info.Printf("Docker版本: %s\n", string(output))
 
 	// 检查Docker daemon是否运行
 	cmd = exec.Command("docker", "info")
