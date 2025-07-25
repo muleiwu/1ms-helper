@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net"
 	"os/exec"
+	"runtime"
 	"time"
 
 	"github.com/gookit/color"
@@ -171,7 +172,16 @@ func (receiver Check) checkDNSResolution(domain string) error {
 // checkConnectivity 检查网络连通性
 func (receiver Check) checkConnectivity(domain string) error {
 	// 尝试ping域名（限制为1次，减少检查时间）
-	cmd := exec.Command("ping", "-c", "1", "-W", "3000", domain)
+
+	if runtime.GOOS == "windows" {
+		cmd := exec.Command("ping", "-c", "1", "-W", "3000", domain)
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("ping失败，可能网络不通或主机配置了防火墙")
+		}
+		return nil
+	}
+
+	cmd := exec.Command("ping", "-c", "1", "-W", "3", domain)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("ping失败，可能网络不通或主机配置了防火墙")
 	}
