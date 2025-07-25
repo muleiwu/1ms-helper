@@ -76,28 +76,42 @@ func (receiver Check) Run(cmd *cobra.Command, args []string) {
 
 // checkNetworkConnectivity 检查网络连通性
 func (receiver Check) checkNetworkConnectivity() error {
-	// 需要检查的域名列表
-	domains := []string{
-		"1ms.run",
-		"docker.1ms.run",
-		"docker.dl.1ms.run",
-		"docker.mrs.1ms.run",
-		"docker-cf.mrs.1ms.run",
-		"quay.mrs.1ms.run",
-		"quay-cf.mrs.1ms.run",
-		"gcr-cf.mrs.1ms.run",
-		"ghcr-cf.mrs.1ms.run",
+	// 域名配置结构
+	type DomainConfig struct {
+		Domain string
+		Alias  string
+	}
+
+	// 需要检查的域名列表及其别名
+	domainConfigs := []DomainConfig{
+		{"1ms.run", "主站"},
+		{"docker.1ms.run", "Docker Hub 镜像"},
+		{"quay.1ms.run", "Quay.io 镜像"},
+		{"gcr.1ms.run", "GCR 镜像"},
+		{"ghcr.1ms.run", "GHCR 镜像"},
+		{"ks8.1ms.run", "K8s 镜像"},
+		{"nvcr.1ms.run", "NVIDIA 镜像"},
+		{"mcr.1ms.run", "Microsoft 镜像"},
+		{"elastic.1ms.run", "Elastic 镜像"},
+
+		{"docker.dl.1ms.run", "毫秒镜像仓库国内下载节点"},
+		{"docker.mrs.1ms.run", "Docker Hub 镜像 (国内下载节点)"},
+		{"docker-cf.mrs.1ms.run", "Docker Hub 镜像 (海外下载节点)"},
+		{"quay.mrs.1ms.run", "Quay.io 镜像 (国内下载节点)"},
+		{"quay-cf.mrs.1ms.run", "Quay.io 镜像 (海外下载节点)"},
+		{"gcr-cf.mrs.1ms.run", "GCR 镜像 (海外下载节点)"},
+		{"ghcr-cf.mrs.1ms.run", "GHCR 镜像 (海外下载节点)"},
 	}
 
 	color.Info.Println("检查DNS解析和网络连通性...")
 
 	var hasError bool
 
-	for _, domain := range domains {
-		color.Info.Printf("  正在检查: %s\n", domain)
+	for _, config := range domainConfigs {
+		color.Info.Printf("  正在检查: %s\n", config.Alias)
 
 		// 检查DNS解析
-		if err := receiver.checkDNSResolution(domain); err != nil {
+		if err := receiver.checkDNSResolution(config.Domain); err != nil {
 			color.Error.Printf("    ❌ DNS解析失败: %v\n", err)
 			hasError = true
 			continue
@@ -105,7 +119,7 @@ func (receiver Check) checkNetworkConnectivity() error {
 		color.Success.Printf("    ✅ DNS解析正常\n")
 
 		// 检查网络连通性
-		if err := receiver.checkConnectivity(domain); err != nil {
+		if err := receiver.checkConnectivity(config.Domain); err != nil {
 			color.Warn.Printf("    ⚠️  连通性检查: %v\n", err)
 			hasError = true
 		} else {
