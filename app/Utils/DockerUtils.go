@@ -356,7 +356,8 @@ func (receiver DockerUtils) ValidateDockerV2Support() bool {
 	supported, version, err := receiver.CheckDockerV2APISupport()
 
 	if err != nil {
-		color.Error.Printf("❌ Docker版本检查失败: %v\n", err)
+		color.Error.Printf("❌ Docker版本检查失败: %v", err)
+		color.Info.Println()
 		return false
 	}
 
