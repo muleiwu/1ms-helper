@@ -95,6 +95,7 @@ func (receiver Check) checkNetworkConnectivity() error {
 		{"elastic.1ms.run", "Elastic 镜像"},
 
 		{"docker.dl.1ms.run", "毫秒镜像仓库国内下载节点"},
+		{"cdn-ws.mrs.1ms.run", "毫秒镜像统一下载服务"},
 		{"docker.mrs.1ms.run", "Docker Hub 镜像 (国内下载节点)"},
 		{"docker-cf.mrs.1ms.run", "Docker Hub 镜像 (海外下载节点)"},
 		{"quay.mrs.1ms.run", "Quay.io 镜像 (国内下载节点)"},
