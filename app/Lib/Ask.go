@@ -46,3 +46,11 @@ func (a Ask) PhoneNumber(question string, def string) string {
 func (a Ask) Password(question string, def string) string {
 	return Question.Password{}.Execute(question, def).(string)
 }
+
+// Selection 让用户从列表中选择一项
+// question: 要显示给用户的问题文本
+// items: 选择项列表
+// 返回: 用户选择的项目的Value，如果选择退出则返回"exit"
+func (a Ask) Selection(question string, items []Question.SelectionItem) string {
+	return Question.SelectionQuestion{}.Execute(question, items)
+}

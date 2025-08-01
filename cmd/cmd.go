@@ -12,6 +12,8 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
+	"mliev.com/1ms-helper/app/Lib"
+	"mliev.com/1ms-helper/app/Lib/Question"
 	"mliev.com/1ms-helper/config"
 )
 
@@ -38,9 +40,50 @@ var rootCmd = &cobra.Command{
 
 更多信息请访问：https://1ms.run`,
 	Run: func(cmd *cobra.Command, args []string) {
-		// 如果没有提供子命令，显示帮助信息
-		cmd.Help()
+		// 如果没有提供子命令，显示命令选择菜单
+		showCommandSelectionMenu()
 	},
+}
+
+// showCommandSelectionMenu 显示命令选择菜单
+func showCommandSelectionMenu() {
+	ask := Lib.Ask{}
+
+	// 构建选择项列表
+	var items []Question.SelectionItem
+	for _, command := range config.Config {
+		items = append(items, Question.SelectionItem{
+			Label:       command.GetUse(),
+			Description: command.GetShort(),
+			Value:       command.GetUse(),
+		})
+	}
+
+	// 显示选择菜单
+	selected := ask.Selection("请选择要执行的命令：", items)
+
+	// 如果用户选择退出
+	if selected == "exit" {
+		fmt.Println("感谢使用！")
+		return
+	}
+
+	// 找到对应的命令并执行
+	for _, command := range config.Config {
+		if command.GetUse() == selected {
+			// 创建一个临时的 cobra 命令来执行
+			tempCmd := &cobra.Command{
+				Use:   command.GetUse(),
+				Short: command.GetShort(),
+				Long:  command.GetLong(),
+				Run:   command.Run,
+			}
+			command.Run(tempCmd, []string{})
+			return
+		}
+	}
+
+	fmt.Printf("命令 '%s' 未找到\n", selected)
 }
 
 // Execute 执行命令行工具
