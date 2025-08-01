@@ -46,6 +46,14 @@ var rootCmd = &cobra.Command{
 // Execute 执行命令行工具
 // 动态加载配置中的所有命令并执行
 func (c Cmd) Execute() {
+
+	// 禁用默认的 help 命令
+	rootCmd.SetHelpCommand(&cobra.Command{
+		Use:    "no-help",
+		Hidden: true,
+	})
+	rootCmd.CompletionOptions.DisableDefaultCmd = true
+
 	// 遍历配置中的所有命令并添加到根命令
 	for _, command := range config.Config {
 		tempCmd := &cobra.Command{
