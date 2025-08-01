@@ -27,6 +27,9 @@ var Config []Interfaces.Command = []Interfaces.Command{
 	// 账号配置命令
 	Command.ConfigAccount{},
 
+	// 账号移除命令
+	Command.RemoveAccount{},
+
 	// 镜像配置命令
 	Command.ConfigMirror{},
 
