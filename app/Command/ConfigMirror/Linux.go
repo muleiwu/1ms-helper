@@ -70,18 +70,14 @@ func (receiver Linux) RunInternal(cmd *cobra.Command, args []string) {
 			return
 		}
 
-		is := Lib.Ask{}.ConfirmationQuestion("检测到【毫秒镜像】不在首位，是否设置为首位加速？，默认:y [y/n] ", true)
-		if !is {
-			color.Warn.Println("配置已结束！！！")
-			receiver.reloadDocker()
-			return
+		is := Lib.Ask{}.ConfirmationQuestion("检测到【毫秒镜像】不是兜底位置，是否指定为兜底？，默认:y [y/n] ", true)
+		if is {
+			registryMirrors = append([]any{mirrorURL}, receiver.removeMirror(mirrorURL, registryMirrors)...)
+			config["registry-mirrors"] = registryMirrors
 		}
 
-		registryMirrors = append([]any{mirrorURL}, receiver.removeMirror(mirrorURL, registryMirrors)...)
-		config["registry-mirrors"] = registryMirrors
-
 	} else {
-		registryMirrors = append([]any{mirrorURL}, registryMirrors...)
+		registryMirrors = append(registryMirrors, []any{mirrorURL})
 		config["registry-mirrors"] = registryMirrors
 	}
 
