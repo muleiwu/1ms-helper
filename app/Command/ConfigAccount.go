@@ -223,6 +223,7 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 	}
 
 	color.Success.Println("账号配置成功")
+	color.Warnln("请注意，如果您没有配置镜像，直接使用可能还有问题")
 	return nil
 }
 
