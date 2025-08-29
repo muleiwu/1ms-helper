@@ -72,12 +72,12 @@ func (receiver Linux) RunInternal(cmd *cobra.Command, args []string) {
 
 		is := Lib.Ask{}.ConfirmationQuestion("检测到【毫秒镜像】不是兜底位置，是否指定为兜底？，默认:y [y/n] ", true)
 		if is {
-			registryMirrors = append([]any{mirrorURL}, receiver.removeMirror(mirrorURL, registryMirrors)...)
+			registryMirrors = append(receiver.removeMirror(mirrorURL, registryMirrors), mirrorURL)
 			config["registry-mirrors"] = registryMirrors
 		}
 
 	} else {
-		registryMirrors = append(registryMirrors, []any{mirrorURL})
+		registryMirrors = append(registryMirrors, mirrorURL)
 		config["registry-mirrors"] = registryMirrors
 	}
 
