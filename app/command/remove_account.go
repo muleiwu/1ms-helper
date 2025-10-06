@@ -97,7 +97,7 @@ func (receiver RemoveAccount) runInternal(cmd *cobra.Command, args []string) {
 	}
 
 	// 确认是否要移除
-	confirmed := axon.Confirm(fmt.Sprintf("<warn>确认要移除所有 %d 个已配置的账号? [y/n] </>", len(configuredRegistries)), false)
+	confirmed := axon.Confirm(fmt.Sprintf("<warn>确认要移除所有 %d 个已配置的账号?  </>", len(configuredRegistries)), false)
 	if !confirmed {
 		color.Info.Println("操作已取消")
 		return

@@ -97,7 +97,7 @@ func (receiver DockerUtils) CheckDockerStatus() error {
 // ReloadDocker 重新加载Docker配置并重启服务
 // 统一的Docker重启功能，支持不同的服务管理方式
 func (receiver DockerUtils) ReloadDocker() {
-	is := axon.Confirm("是否重新加载Docker配置文件（重启Docker）以便生效配置？默认:y [y/n] ", true)
+	is := axon.Confirm("是否重新加载Docker配置文件（重启Docker）以便生效配置？默认:y  ", true)
 
 	if !is {
 		color.Warn.Println("未重新加载Docker，请手动执行以下命令以便生效！！！")
@@ -194,7 +194,7 @@ func (receiver DockerUtils) verifyDockerStatus() {
 func (receiver DockerUtils) ReloadDockerAfterDNSConfig() {
 	color.Notice.Println("\n🔄 DNS配置已更新，需要重启Docker服务使配置生效")
 
-	is := axon.Confirm("是否立即重启Docker服务以使DNS配置生效？默认:y [y/n] ", true)
+	is := axon.Confirm("是否立即重启Docker服务以使DNS配置生效？默认:y  ", true)
 	if !is {
 		color.Warn.Println("⚠️  DNS配置已保存，但需要手动重启Docker服务才能生效")
 		receiver.showManualCommands()
