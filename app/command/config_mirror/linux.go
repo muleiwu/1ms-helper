@@ -46,7 +46,7 @@ func (receiver Linux) RunInternal(cmd *cobra.Command, args []string) {
 		config["log-level"] = "error"
 		color.Error.Printf("读取配置文件失败: %v\n", err)
 
-		is := axon.Confirm("<warn>是否继续强行配置，且覆盖原配置文件？</>，默认:n  ", false)
+		is := axon.Confirm("<warn>是否继续强行配置，且覆盖原配置文件？</>", false)
 		if !is {
 			return
 		}
@@ -70,7 +70,7 @@ func (receiver Linux) RunInternal(cmd *cobra.Command, args []string) {
 			return
 		}
 
-		is := axon.Confirm("检测到【毫秒镜像】不是兜底位置，是否指定为兜底？，默认:y  ", true)
+		is := axon.Confirm("检测到【毫秒镜像】不是兜底位置，是否指定为兜底？", true)
 		if is {
 			registryMirrors = append(receiver.removeMirror(mirrorURL, registryMirrors), mirrorURL)
 			config["registry-mirrors"] = registryMirrors
@@ -447,7 +447,7 @@ func (receiver Linux) suggestDNSFix(config map[string]any) {
 		color.Info.Printf("%d. %s\n", i+1, dns)
 	}
 
-	is := axon.Confirm("是否自动配置推荐的DNS服务器？默认:y  ", true)
+	is := axon.Confirm("是否自动配置推荐的DNS服务器？", true)
 	if is {
 		receiver.applyDNSFix(config, recommendedDNS)
 	} else {
@@ -461,7 +461,7 @@ func (receiver Linux) suggestDNSOptimization(config map[string]any, workingDNS [
 	color.Notice.Println("\n🔧 DNS配置优化建议:")
 	color.Info.Printf("检测到以下DNS服务器工作正常: %v\n", workingDNS)
 
-	is := axon.Confirm("是否移除无法连接的DNS服务器，只保留工作正常的？默认:y  ", true)
+	is := axon.Confirm("是否移除无法连接的DNS服务器，只保留工作正常的？", true)
 	if is {
 		receiver.optimizeDNSConfig(config, workingDNS)
 	}

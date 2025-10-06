@@ -49,7 +49,7 @@ func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
 func (receiver ConfigAccount) runInternal(cmd *cobra.Command, args []string) {
 	//color.Info.Println(receiver.GetUse())
 
-	question := axon.Confirm("<warn>您确认已经在毫秒镜像注册账号? 默认:n</>", false)
+	question := axon.Confirm("<warn>您确认已经在毫秒镜像注册账号?</>", false)
 
 	if question == false {
 		color.Error.Println("请先注册账号，网址：https://1ms.run")
@@ -157,48 +157,48 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 	color.Comment.Println("为什么这么做? 见: https://www.mliev.com/docs/1ms.run/docker-login/linux#%E8%BF%9B%E9%98%B6%E6%95%99%E7%A8%8B")
 	color.Comment.Println("能在无前缀时候走VIP加速通道！！！")
 
-	is = axon.Confirm("强烈建议输入y，默认:n", false)
+	is = axon.Confirm("强烈建议输入y", false)
 	if is {
 		config = receiver.addAccountConfig(account, password, "https://index.docker.io/v1/", config)
 	}
 
-	is = axon.Confirm("是否加速 ghcr.io ？默认:y", true)
+	is = axon.Confirm("是否加速 ghcr.io ？", true)
 	if is {
 		color.Notice.Println("使用方法：将【ghcr.io】替换成【ghcr.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "ghcr.1ms.run", config)
 	}
 
-	is = axon.Confirm("是否加速 gcr.io ？默认:y", true)
+	is = axon.Confirm("是否加速 gcr.io ？", true)
 	if is {
 		color.Notice.Println("使用方法：将【gcr.io】替换成【gcr.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "gcr.1ms.run", config)
 	}
 
-	is = axon.Confirm("是否加速 nvcr.io ？默认:y", true)
+	is = axon.Confirm("是否加速 nvcr.io ？", true)
 	if is {
 		color.Notice.Println("使用方法：将【nvcr.io】替换成【nvcr.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "nvcr.1ms.run", config)
 	}
 
-	is = axon.Confirm("是否加速 quay.io ？默认:y", true)
+	is = axon.Confirm("是否加速 quay.io ？", true)
 	if is {
 		color.Notice.Println("使用方法：将【quay.io】替换成【quay.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "quay.1ms.run", config)
 	}
 
-	is = axon.Confirm("是否加速 docker.elastic.co ？默认:y", true)
+	is = axon.Confirm("是否加速 docker.elastic.co ？", true)
 	if is {
 		color.Notice.Println("使用方法：将【docker.elastic.co】替换成【elastic.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "elastic.1ms.run", config)
 	}
 
-	is = axon.Confirm("是否加速 mcr.microsoft.com ？默认:y", true)
+	is = axon.Confirm("是否加速 mcr.microsoft.com ？", true)
 	if is {
 		color.Notice.Println("使用方法：将【mcr.microsoft.com】替换成【mcr.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "mcr.1ms.run", config)
 	}
 
-	is = axon.Confirm("是否加速 registry.k8s.io ？默认:y", true)
+	is = axon.Confirm("是否加速 registry.k8s.io ？", true)
 	if is {
 		color.Notice.Println("使用方法：将【registry.k8s.io】替换成【k8s.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "k8s.1ms.run", config)
@@ -208,7 +208,7 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 
 	if is {
 		color.Warn.Println("已经配置过毫秒镜像的账号!!!")
-		is = axon.Confirm("是否覆盖账号配置，默认:y", true)
+		is = axon.Confirm("是否覆盖账号配置", true)
 		if is {
 			config = receiver.addAccountConfig(account, password, "docker.1ms.run", config)
 		}
