@@ -4,7 +4,7 @@ Package Command 实现所有的命令行命令
 Check 命令用于检查与毫秒镜像的连接状态和配置信息
 */
 
-package Command
+package command
 
 import (
 	"context"
@@ -18,7 +18,7 @@ import (
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
 
-	"mliev.com/1ms-helper/app/Utils"
+	"mliev.com/1ms-helper/app/utils"
 )
 
 // Check 检查命令结构体
@@ -52,7 +52,7 @@ func (receiver Check) GetLong() string {
 // Run 执行检查命令
 func (receiver Check) Run(cmd *cobra.Command, args []string) {
 	// 检查Docker v2 API协议支持
-	dockerUtils := Utils.DockerUtils{}
+	dockerUtils := utils.DockerUtils{}
 	if !dockerUtils.ValidateDockerV2Support() {
 		return
 	}
@@ -200,7 +200,7 @@ func (receiver Check) checkTCPConnectivity(domain string) error {
 
 // checkPingConnectivity 通过 ping 检查网络连通性
 func (receiver Check) checkPingConnectivity(domain string) error {
-	utils := Utils.Utils{}
+	utils := utils.Utils{}
 
 	var output []byte
 	var err error

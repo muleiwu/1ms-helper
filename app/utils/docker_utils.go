@@ -5,7 +5,7 @@ Package Utils 提供Docker相关的工具函数
 避免在多个文件中重复相同的代码。
 */
 
-package Utils
+package utils
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/gookit/color"
-	"mliev.com/1ms-helper/app/Lib"
+	"github.com/muleiwu/axon"
 )
 
 // DockerUtils Docker工具类结构体
@@ -97,7 +97,7 @@ func (receiver DockerUtils) CheckDockerStatus() error {
 // ReloadDocker 重新加载Docker配置并重启服务
 // 统一的Docker重启功能，支持不同的服务管理方式
 func (receiver DockerUtils) ReloadDocker() {
-	is := Lib.Ask{}.ConfirmationQuestion("是否重新加载Docker配置文件（重启Docker）以便生效配置？默认:y [y/n] ", true)
+	is := axon.Confirm("是否重新加载Docker配置文件（重启Docker）以便生效配置？默认:y [y/n] ", true)
 
 	if !is {
 		color.Warn.Println("未重新加载Docker，请手动执行以下命令以便生效！！！")
@@ -194,7 +194,7 @@ func (receiver DockerUtils) verifyDockerStatus() {
 func (receiver DockerUtils) ReloadDockerAfterDNSConfig() {
 	color.Notice.Println("\n🔄 DNS配置已更新，需要重启Docker服务使配置生效")
 
-	is := Lib.Ask{}.ConfirmationQuestion("是否立即重启Docker服务以使DNS配置生效？默认:y [y/n] ", true)
+	is := axon.Confirm("是否立即重启Docker服务以使DNS配置生效？默认:y [y/n] ", true)
 	if !is {
 		color.Warn.Println("⚠️  DNS配置已保存，但需要手动重启Docker服务才能生效")
 		receiver.showManualCommands()
@@ -365,8 +365,7 @@ func (receiver DockerUtils) ValidateDockerV2Support() bool {
 		receiver.PromptDockerUpgrade(version)
 
 		// 询问用户是否继续
-		is := Lib.Ask{}.ConfirmationQuestion("是否仍要继续执行命令？（可能会遇到兼容性问题）默认:n [y/n] ", false)
-		return is
+		return axon.Confirm("是否仍要继续执行命令？（可能会遇到兼容性问题）默认:n", false)
 	}
 
 	// 版本支持，静默通过检查

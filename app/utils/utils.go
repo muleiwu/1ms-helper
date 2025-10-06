@@ -5,7 +5,7 @@ Package Utils 提供应用程序的通用工具函数
 支持跨平台操作和环境检测。
 */
 
-package Utils
+package utils
 
 import (
 	"os"

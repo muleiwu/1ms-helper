@@ -1,4 +1,4 @@
-package ConfigMirror
+package config_mirror
 
 import (
 	"encoding/json"
@@ -11,9 +11,9 @@ import (
 	"strings"
 
 	"github.com/gookit/color"
+	"github.com/muleiwu/axon"
 	"github.com/spf13/cobra"
-	"mliev.com/1ms-helper/app/Lib"
-	"mliev.com/1ms-helper/app/Utils"
+	"mliev.com/1ms-helper/app/utils"
 )
 
 type Linux struct {
@@ -21,7 +21,7 @@ type Linux struct {
 
 func (receiver Linux) Run(cmd *cobra.Command, args []string) {
 	// 检查Docker v2 API协议支持
-	dockerUtils := Utils.DockerUtils{}
+	dockerUtils := utils.DockerUtils{}
 	if !dockerUtils.ValidateDockerV2Support() {
 		return
 	}
@@ -46,7 +46,7 @@ func (receiver Linux) RunInternal(cmd *cobra.Command, args []string) {
 		config["log-level"] = "error"
 		color.Error.Printf("读取配置文件失败: %v\n", err)
 
-		is := Lib.Ask{}.ConfirmationQuestion("<warn>是否继续强行配置，且覆盖原配置文件？</>，默认:n [y/n] ", false)
+		is := axon.Confirm("<warn>是否继续强行配置，且覆盖原配置文件？</>，默认:n [y/n] ", false)
 		if !is {
 			return
 		}
@@ -70,7 +70,7 @@ func (receiver Linux) RunInternal(cmd *cobra.Command, args []string) {
 			return
 		}
 
-		is := Lib.Ask{}.ConfirmationQuestion("检测到【毫秒镜像】不是兜底位置，是否指定为兜底？，默认:y [y/n] ", true)
+		is := axon.Confirm("检测到【毫秒镜像】不是兜底位置，是否指定为兜底？，默认:y [y/n] ", true)
 		if is {
 			registryMirrors = append(receiver.removeMirror(mirrorURL, registryMirrors), mirrorURL)
 			config["registry-mirrors"] = registryMirrors
@@ -115,7 +115,7 @@ func (receiver Linux) containsMirror(url string, mirrors []any) bool {
 }
 
 func (receiver Linux) reloadDocker() {
-	dockerUtils := Utils.DockerUtils{}
+	dockerUtils := utils.DockerUtils{}
 	dockerUtils.ReloadDocker()
 }
 
@@ -278,7 +278,7 @@ func (receiver Linux) parseCommand(command string) map[string]string {
 // getDockerServiceType 检测Docker服务管理方式
 // 返回: "snap", "service", "systemctl"
 func (receiver Linux) getDockerServiceType() string {
-	utils := Utils.Utils{}
+	utils := utils.Utils{}
 
 	// 首先检查是否为snap安装
 	if isSnap, _ := utils.IsSnapDocker(); isSnap {
@@ -447,7 +447,7 @@ func (receiver Linux) suggestDNSFix(config map[string]any) {
 		color.Info.Printf("%d. %s\n", i+1, dns)
 	}
 
-	is := Lib.Ask{}.ConfirmationQuestion("是否自动配置推荐的DNS服务器？默认:y [y/n] ", true)
+	is := axon.Confirm("是否自动配置推荐的DNS服务器？默认:y [y/n] ", true)
 	if is {
 		receiver.applyDNSFix(config, recommendedDNS)
 	} else {
@@ -461,7 +461,7 @@ func (receiver Linux) suggestDNSOptimization(config map[string]any, workingDNS [
 	color.Notice.Println("\n🔧 DNS配置优化建议:")
 	color.Info.Printf("检测到以下DNS服务器工作正常: %v\n", workingDNS)
 
-	is := Lib.Ask{}.ConfirmationQuestion("是否移除无法连接的DNS服务器，只保留工作正常的？默认:y [y/n] ", true)
+	is := axon.Confirm("是否移除无法连接的DNS服务器，只保留工作正常的？默认:y [y/n] ", true)
 	if is {
 		receiver.optimizeDNSConfig(config, workingDNS)
 	}
@@ -503,7 +503,7 @@ func (receiver Linux) applyDNSFix(config map[string]any, recommendedDNS []string
 		} else {
 			color.Success.Println("✅ DNS配置已保存到Docker配置文件")
 			// DNS配置完成后使用专用重启方法
-			dockerUtils := Utils.DockerUtils{}
+			dockerUtils := utils.DockerUtils{}
 			dockerUtils.ReloadDockerAfterDNSConfig()
 		}
 	} else {
@@ -529,7 +529,7 @@ func (receiver Linux) optimizeDNSConfig(config map[string]any, workingDNS []stri
 		} else {
 			color.Success.Println("✅ 优化后的DNS配置已保存")
 			// DNS配置完成后使用专用重启方法
-			dockerUtils := Utils.DockerUtils{}
+			dockerUtils := utils.DockerUtils{}
 			dockerUtils.ReloadDockerAfterDNSConfig()
 		}
 	}

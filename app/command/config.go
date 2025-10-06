@@ -4,12 +4,12 @@ Package Command 实现所有的命令行命令
 Config 命令提供一键配置功能，按顺序执行镜像配置和账号配置
 */
 
-package Command
+package command
 
 import (
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
-	"mliev.com/1ms-helper/app/Utils"
+	"mliev.com/1ms-helper/app/utils"
 )
 
 // Config 一键配置命令结构体
@@ -42,7 +42,7 @@ func (receiver Config) GetLong() string {
 // Run 执行一键配置命令
 func (receiver Config) Run(cmd *cobra.Command, args []string) {
 	// 检查Docker v2 API协议支持
-	dockerUtils := Utils.DockerUtils{}
+	dockerUtils := utils.DockerUtils{}
 	if !dockerUtils.ValidateDockerV2Support() {
 		return
 	}

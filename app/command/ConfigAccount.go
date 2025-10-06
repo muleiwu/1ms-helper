@@ -1,4 +1,4 @@
-package Command
+package command
 
 import (
 	"encoding/base64"
@@ -15,9 +15,9 @@ import (
 
 	"github.com/go-resty/resty/v2"
 	"github.com/gookit/color"
+	"github.com/muleiwu/axon"
 	"github.com/spf13/cobra"
-	"mliev.com/1ms-helper/app/Lib"
-	"mliev.com/1ms-helper/app/Utils"
+	"mliev.com/1ms-helper/app/utils"
 )
 
 type ConfigAccount struct {
@@ -37,7 +37,7 @@ func (receiver ConfigAccount) GetLong() string {
 
 func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
 	// 检查Docker v2 API协议支持
-	dockerUtils := Utils.DockerUtils{}
+	dockerUtils := utils.DockerUtils{}
 	if !dockerUtils.ValidateDockerV2Support() {
 		return
 	}
@@ -49,15 +49,15 @@ func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
 func (receiver ConfigAccount) runInternal(cmd *cobra.Command, args []string) {
 	//color.Info.Println(receiver.GetUse())
 
-	question := Lib.Ask{}.ConfirmationQuestion("<warn>您确认已经在毫秒镜像注册账号? 默认:n [y/n] </>", false)
+	question := axon.Confirm("<warn>您确认已经在毫秒镜像注册账号? 默认:n</>", false)
 
 	if question == false {
 		color.Error.Println("请先注册账号，网址：https://1ms.run")
 		os.Exit(1)
 	}
 
-	account := Lib.Ask{}.PhoneNumber("请输入您的账号: ", "")
-	password := Lib.Ask{}.Password("请输入您的密码: ", "")
+	account := axon.PhoneNumber("请输入您的账号: ", "")
+	password := axon.Password("请输入您的密码: ", "")
 	if account == "" || password == "" {
 		color.Error.Println("账号或密码不能为空")
 		os.Exit(1)
@@ -157,48 +157,48 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 	color.Comment.Println("为什么这么做? 见: https://www.mliev.com/docs/1ms.run/docker-login/linux#%E8%BF%9B%E9%98%B6%E6%95%99%E7%A8%8B")
 	color.Comment.Println("能在无前缀时候走VIP加速通道！！！")
 
-	is = Lib.Ask{}.ConfirmationQuestion("强烈建议输入y，默认:n [y/n] ", false)
+	is = axon.Confirm("强烈建议输入y，默认:n", false)
 	if is {
 		config = receiver.addAccountConfig(account, password, "https://index.docker.io/v1/", config)
 	}
 
-	is = Lib.Ask{}.ConfirmationQuestion("是否加速 ghcr.io ？默认:y [y/n] ", true)
+	is = axon.Confirm("是否加速 ghcr.io ？默认:y", true)
 	if is {
 		color.Notice.Println("使用方法：将【ghcr.io】替换成【ghcr.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "ghcr.1ms.run", config)
 	}
 
-	is = Lib.Ask{}.ConfirmationQuestion("是否加速 gcr.io ？默认:y [y/n] ", true)
+	is = axon.Confirm("是否加速 gcr.io ？默认:y", true)
 	if is {
 		color.Notice.Println("使用方法：将【gcr.io】替换成【gcr.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "gcr.1ms.run", config)
 	}
 
-	is = Lib.Ask{}.ConfirmationQuestion("是否加速 nvcr.io ？默认:y [y/n] ", true)
+	is = axon.Confirm("是否加速 nvcr.io ？默认:y", true)
 	if is {
 		color.Notice.Println("使用方法：将【nvcr.io】替换成【nvcr.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "nvcr.1ms.run", config)
 	}
 
-	is = Lib.Ask{}.ConfirmationQuestion("是否加速 quay.io ？默认:y [y/n] ", true)
+	is = axon.Confirm("是否加速 quay.io ？默认:y", true)
 	if is {
 		color.Notice.Println("使用方法：将【quay.io】替换成【quay.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "quay.1ms.run", config)
 	}
 
-	is = Lib.Ask{}.ConfirmationQuestion("是否加速 docker.elastic.co ？默认:y [y/n] ", true)
+	is = axon.Confirm("是否加速 docker.elastic.co ？默认:y", true)
 	if is {
 		color.Notice.Println("使用方法：将【docker.elastic.co】替换成【elastic.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "elastic.1ms.run", config)
 	}
 
-	is = Lib.Ask{}.ConfirmationQuestion("是否加速 mcr.microsoft.com ？默认:y [y/n] ", true)
+	is = axon.Confirm("是否加速 mcr.microsoft.com ？默认:y", true)
 	if is {
 		color.Notice.Println("使用方法：将【mcr.microsoft.com】替换成【mcr.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "mcr.1ms.run", config)
 	}
 
-	is = Lib.Ask{}.ConfirmationQuestion("是否加速 registry.k8s.io ？默认:y [y/n] ", true)
+	is = axon.Confirm("是否加速 registry.k8s.io ？默认:y", true)
 	if is {
 		color.Notice.Println("使用方法：将【registry.k8s.io】替换成【k8s.1ms.run】")
 		config = receiver.addAccountConfig(account, password, "k8s.1ms.run", config)
@@ -208,7 +208,7 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 
 	if is {
 		color.Warn.Println("已经配置过毫秒镜像的账号!!!")
-		is = Lib.Ask{}.ConfirmationQuestion("是否覆盖账号配置，默认:y [y/n] ", true)
+		is = axon.Confirm("是否覆盖账号配置，默认:y", true)
 		if is {
 			config = receiver.addAccountConfig(account, password, "docker.1ms.run", config)
 		}
@@ -350,7 +350,7 @@ func (receiver ConfigAccount) getLinuxConfigFilePath() (string, error) {
 	}
 
 	// 检测Docker安装方式并返回对应的配置文件路径
-	isSnapDocker, err := Utils.Utils{}.IsSnapDocker()
+	isSnapDocker, err := utils.Utils{}.IsSnapDocker()
 	if err != nil {
 		color.Warn.Println(fmt.Sprintf("检测Snap Docker安装状态失败: %s\n提示: 这可能是因为系统不支持snap或权限不足", err.Error()))
 	}

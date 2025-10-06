@@ -8,31 +8,31 @@ Package config 管理应用程序的命令配置
 package config
 
 import (
-	"mliev.com/1ms-helper/app/Command"
-	"mliev.com/1ms-helper/app/Interfaces"
+	"mliev.com/1ms-helper/app/command"
+	"mliev.com/1ms-helper/app/interfaces"
 )
 
 // Config 定义所有可用的命令列表
 // 新增命令时需要在此处注册
-var Config []Interfaces.Command = []Interfaces.Command{
+var Config []interfaces.ICommand = []interfaces.ICommand{
 	// 一键配置命令（推荐）
-	Command.Config{},
+	command.Config{},
 
 	// 连接检查命令
-	Command.Check{},
+	command.Check{},
 
 	// DNS检查和修复命令
-	Command.DNSCheck{},
+	command.DNSCheck{},
 
 	// 账号配置命令
-	Command.ConfigAccount{},
+	command.ConfigAccount{},
 
 	// 账号移除命令
-	Command.RemoveAccount{},
+	command.RemoveAccount{},
 
 	// 镜像配置命令
-	Command.ConfigMirror{},
+	command.ConfigMirror{},
 
 	// 镜像移除命令
-	Command.RemoveMirror{},
+	command.RemoveMirror{},
 }

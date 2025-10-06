@@ -1,11 +1,11 @@
-package ConfigMirror
+package config_mirror
 
 import (
 	"os/exec"
 
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
-	"mliev.com/1ms-helper/app/Utils"
+	"mliev.com/1ms-helper/app/utils"
 )
 
 type Synology struct {
@@ -13,13 +13,18 @@ type Synology struct {
 
 func (receiver Synology) Run(cmd *cobra.Command, args []string) {
 	// 检查Docker v2 API协议支持
-	dockerUtils := Utils.DockerUtils{}
+	dockerUtils := utils.DockerUtils{}
 	if !dockerUtils.ValidateDockerV2Support() {
 		return
 	}
 
+	receiver.RunInternal(cmd, args)
+}
+
+// RunInternal 内部执行方法，跳过Docker检查（用于Config命令调用）
+func (receiver Synology) RunInternal(cmd *cobra.Command, args []string) {
 	// 检查是否是群晖系统
-	color.Info.Printf("群晖系统内核：%s 平台：%s 版本：%s", Utils.Synology{}.GetDSMVersion(), Utils.Synology{}.GetPlatform(), Utils.Synology{}.GetDSMVersion())
+	color.Info.Printf("群晖系统内核：%s 平台：%s 版本：%s", utils.Synology{}.GetDSMVersion(), utils.Synology{}.GetPlatform(), utils.Synology{}.GetDSMVersion())
 
 	color.Warnln("暂时不支持配置使用命令配置，建议手动配置")
 	color.Warnln("配置参考：https://www.mliev.com/docs/1ms.run/config-mirror/synology")

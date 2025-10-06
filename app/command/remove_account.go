@@ -1,4 +1,4 @@
-package Command
+package command
 
 import (
 	"encoding/json"
@@ -11,9 +11,9 @@ import (
 	"strings"
 
 	"github.com/gookit/color"
+	"github.com/muleiwu/axon"
 	"github.com/spf13/cobra"
-	"mliev.com/1ms-helper/app/Lib"
-	"mliev.com/1ms-helper/app/Utils"
+	"mliev.com/1ms-helper/app/utils"
 )
 
 type RemoveAccount struct {
@@ -33,7 +33,7 @@ func (receiver RemoveAccount) GetLong() string {
 
 func (receiver RemoveAccount) Run(cmd *cobra.Command, args []string) {
 	// 检查Docker v2 API协议支持
-	dockerUtils := Utils.DockerUtils{}
+	dockerUtils := utils.DockerUtils{}
 	if !dockerUtils.ValidateDockerV2Support() {
 		return
 	}
@@ -97,7 +97,7 @@ func (receiver RemoveAccount) runInternal(cmd *cobra.Command, args []string) {
 	}
 
 	// 确认是否要移除
-	confirmed := Lib.Ask{}.ConfirmationQuestion(fmt.Sprintf("<warn>确认要移除所有 %d 个已配置的账号? [y/n] </>", len(configuredRegistries)), false)
+	confirmed := axon.Confirm(fmt.Sprintf("<warn>确认要移除所有 %d 个已配置的账号? [y/n] </>", len(configuredRegistries)), false)
 	if !confirmed {
 		color.Info.Println("操作已取消")
 		return
@@ -238,7 +238,7 @@ func (receiver RemoveAccount) getLinuxConfigFilePath() (string, error) {
 	}
 
 	// 检测Docker安装方式并返回对应的配置文件路径
-	isSnapDocker, err := Utils.Utils{}.IsSnapDocker()
+	isSnapDocker, err := utils.Utils{}.IsSnapDocker()
 	if err != nil {
 		color.Warn.Println(fmt.Sprintf("检测Snap Docker安装状态失败: %s\n提示: 这可能是因为系统不支持snap或权限不足", err.Error()))
 	}

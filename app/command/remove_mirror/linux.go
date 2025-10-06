@@ -1,4 +1,4 @@
-package ConfigMirror
+package remove_mirror
 
 import (
 	"encoding/json"
@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/gookit/color"
+	"github.com/muleiwu/axon"
 	"github.com/spf13/cobra"
-	"mliev.com/1ms-helper/app/Lib"
-	"mliev.com/1ms-helper/app/Utils"
+	"mliev.com/1ms-helper/app/utils"
 )
 
 type Linux struct {
@@ -22,7 +22,7 @@ type Linux struct {
 
 func (receiver Linux) Run(cmd *cobra.Command, args []string) {
 	// 检查Docker v2 API协议支持
-	dockerUtils := Utils.DockerUtils{}
+	dockerUtils := utils.DockerUtils{}
 	if !dockerUtils.ValidateDockerV2Support() {
 		return
 	}
@@ -94,7 +94,7 @@ func (receiver Linux) containsMirror(url string, mirrors []any) bool {
 
 func (receiver Linux) reloadDocker() {
 
-	is := Lib.Ask{}.ConfirmationQuestion("是否重新加载Docker配置文件（重启Docker）已便生效配置？，默认:n [y/n] ", false)
+	is := axon.Confirm("是否重新加载Docker配置文件（重启Docker）已便生效配置？，默认:n [y/n] ", false)
 
 	if !is {
 		color.Warn.Println("未重新加载启动Docker，请手动执行以下命令以便生效！！！")

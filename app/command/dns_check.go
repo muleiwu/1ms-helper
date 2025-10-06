@@ -4,17 +4,17 @@ Package Command 实现所有的命令行命令
 DNSCheck 命令用于检查和修复Docker DNS配置问题
 */
 
-package Command
+package command
 
 import (
 	"os/exec"
 	"runtime"
 
 	"github.com/gookit/color"
+	"github.com/muleiwu/axon"
 	"github.com/spf13/cobra"
-	ConfigMirrorPkg "mliev.com/1ms-helper/app/Command/ConfigMirror"
-	"mliev.com/1ms-helper/app/Lib"
-	"mliev.com/1ms-helper/app/Utils"
+	ConfigMirrorPkg "mliev.com/1ms-helper/app/command/config_mirror"
+	"mliev.com/1ms-helper/app/utils"
 )
 
 // DNSCheck DNS检查和修复命令结构体
@@ -53,7 +53,7 @@ func (receiver DNSCheck) GetLong() string {
 // Run 执行DNS检查和修复命令
 func (receiver DNSCheck) Run(cmd *cobra.Command, args []string) {
 	// 检查Docker v2 API协议支持
-	dockerUtils := Utils.DockerUtils{}
+	dockerUtils := utils.DockerUtils{}
 	if !dockerUtils.ValidateDockerV2Support() {
 		return
 	}
@@ -75,7 +75,7 @@ func (receiver DNSCheck) Run(cmd *cobra.Command, args []string) {
 	color.Success.Println("✅ Docker状态正常")
 
 	// 检查是否是群晖系统
-	utils := Utils.Utils{}
+	utils := utils.Utils{}
 	if utils.IsRunningOnSynology() {
 		color.Warn.Println("⚠️  检测到群晖系统，DNS配置功能可能受限")
 		color.Notice.Println("建议参考文档手动配置: https://www.mliev.com/docs/1ms.run/config-mirror/synology")
@@ -102,7 +102,7 @@ func (receiver DNSCheck) Run(cmd *cobra.Command, args []string) {
 }
 
 // performDNSCheck 执行DNS配置检查
-func (receiver DNSCheck) performDNSCheck(checker ConfigMirrorPkg.Linux, config map[string]any, dockerUtils Utils.DockerUtils) {
+func (receiver DNSCheck) performDNSCheck(checker ConfigMirrorPkg.Linux, config map[string]any, dockerUtils utils.DockerUtils) {
 	color.Notice.Println("🔍 开始DNS配置检查...")
 
 	// 获取当前DNS配置
@@ -211,7 +211,7 @@ func (receiver DNSCheck) testDockerDomainResolution() bool {
 	return true
 }
 
-func (receiver DNSCheck) suggestDNSFix(checker ConfigMirrorPkg.Linux, config map[string]any, dockerUtils Utils.DockerUtils) {
+func (receiver DNSCheck) suggestDNSFix(checker ConfigMirrorPkg.Linux, config map[string]any, dockerUtils utils.DockerUtils) {
 	color.Notice.Println("\n🔧 DNS问题修复建议:")
 
 	// 推荐的DNS服务器
@@ -228,7 +228,7 @@ func (receiver DNSCheck) suggestDNSFix(checker ConfigMirrorPkg.Linux, config map
 		color.Info.Printf("%d. %s\n", i+1, dns)
 	}
 
-	is := Lib.Ask{}.ConfirmationQuestion("是否自动配置推荐的DNS服务器？默认:y [y/n] ", true)
+	is := axon.Confirm("是否自动配置推荐的DNS服务器？默认:y [y/n] ", true)
 	if is {
 		receiver.applyDNSFix(checker, config, recommendedDNS, dockerUtils)
 	} else {
@@ -237,17 +237,17 @@ func (receiver DNSCheck) suggestDNSFix(checker ConfigMirrorPkg.Linux, config map
 	}
 }
 
-func (receiver DNSCheck) suggestDNSOptimization(checker ConfigMirrorPkg.Linux, config map[string]any, workingDNS []string, dockerUtils Utils.DockerUtils) {
+func (receiver DNSCheck) suggestDNSOptimization(checker ConfigMirrorPkg.Linux, config map[string]any, workingDNS []string, dockerUtils utils.DockerUtils) {
 	color.Notice.Println("\n🔧 DNS配置优化建议:")
 	color.Info.Printf("检测到以下DNS服务器工作正常: %v\n", workingDNS)
 
-	is := Lib.Ask{}.ConfirmationQuestion("是否移除无法连接的DNS服务器，只保留工作正常的？默认:y [y/n] ", true)
+	is := axon.Confirm("是否移除无法连接的DNS服务器，只保留工作正常的？默认:y [y/n] ", true)
 	if is {
 		receiver.optimizeDNSConfig(checker, config, workingDNS, dockerUtils)
 	}
 }
 
-func (receiver DNSCheck) applyDNSFix(checker ConfigMirrorPkg.Linux, config map[string]any, recommendedDNS []string, dockerUtils Utils.DockerUtils) {
+func (receiver DNSCheck) applyDNSFix(checker ConfigMirrorPkg.Linux, config map[string]any, recommendedDNS []string, dockerUtils utils.DockerUtils) {
 	workingDNS := []string{}
 
 	color.Notice.Println("测试推荐的DNS服务器...")
@@ -288,7 +288,7 @@ func (receiver DNSCheck) applyDNSFix(checker ConfigMirrorPkg.Linux, config map[s
 	}
 }
 
-func (receiver DNSCheck) optimizeDNSConfig(checker ConfigMirrorPkg.Linux, config map[string]any, workingDNS []string, dockerUtils Utils.DockerUtils) {
+func (receiver DNSCheck) optimizeDNSConfig(checker ConfigMirrorPkg.Linux, config map[string]any, workingDNS []string, dockerUtils utils.DockerUtils) {
 	if len(workingDNS) > 0 {
 		// 转换为interface{}切片
 		dnsInterface := make([]interface{}, len(workingDNS))
@@ -311,13 +311,13 @@ func (receiver DNSCheck) optimizeDNSConfig(checker ConfigMirrorPkg.Linux, config
 }
 
 // askForDockerDNSConfig 询问用户是否需要为Docker配置专用DNS
-func (receiver DNSCheck) askForDockerDNSConfig(checker ConfigMirrorPkg.Linux, config map[string]any, dockerUtils Utils.DockerUtils) {
+func (receiver DNSCheck) askForDockerDNSConfig(checker ConfigMirrorPkg.Linux, config map[string]any, dockerUtils utils.DockerUtils) {
 	color.Notice.Println("\n💡 重要提示:")
 	color.Info.Println("虽然系统DNS解析正常，但Docker可能仍会遇到DNS解析问题，")
 	color.Info.Println("特别是在容器内部访问外部服务或拉取镜像时。")
 	color.Info.Println("建议为Docker daemon单独配置可靠的DNS服务器。")
 
-	is := Lib.Ask{}.ConfirmationQuestion("是否为Docker配置专用DNS服务器以确保稳定性？默认:y [y/n] ", true)
+	is := axon.Confirm("是否为Docker配置专用DNS服务器以确保稳定性？默认:y [y/n] ", true)
 	if is {
 		receiver.suggestDNSFix(checker, config, dockerUtils)
 	} else {
@@ -326,11 +326,11 @@ func (receiver DNSCheck) askForDockerDNSConfig(checker ConfigMirrorPkg.Linux, co
 }
 
 // performDockerPullTest 执行Docker实际拉取测试
-func (receiver DNSCheck) performDockerPullTest(dockerUtils Utils.DockerUtils) {
+func (receiver DNSCheck) performDockerPullTest(dockerUtils utils.DockerUtils) {
 	color.Notice.Println("\n🧪 进行Docker实际拉取测试...")
 	color.Info.Println("有些情况下，DNS解析测试通过，但Docker拉取镜像时仍可能失败。")
 
-	is := Lib.Ask{}.ConfirmationQuestion("是否执行Docker镜像拉取测试来验证DNS配置？默认:y [y/n] ", true)
+	is := axon.Confirm("是否执行Docker镜像拉取测试来验证DNS配置？默认:y [y/n] ", true)
 	if !is {
 		color.Notice.Println("跳过Docker拉取测试")
 		return
@@ -349,7 +349,7 @@ func (receiver DNSCheck) performDockerPullTest(dockerUtils Utils.DockerUtils) {
 			color.Warn.Println("⚠️  检测到DNS解析相关错误")
 			color.Notice.Println("建议配置Docker专用DNS服务器来解决此问题")
 
-			is := Lib.Ask{}.ConfirmationQuestion("是否现在配置Docker DNS服务器？默认:y [y/n] ", true)
+			is := axon.Confirm("是否现在配置Docker DNS服务器？默认:y [y/n] ", true)
 			if is {
 				// 需要重新读取配置和创建checker
 				linuxChecker := ConfigMirrorPkg.Linux{}

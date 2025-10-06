@@ -4,13 +4,13 @@ Package Interfaces 定义应用程序的核心接口
 本包提供了所有命令必须实现的接口定义，确保命令的一致性和可扩展性。
 */
 
-package Interfaces
+package interfaces
 
 import "github.com/spf13/cobra"
 
-// Command 定义命令接口
+// ICommand 定义命令接口
 // 所有命令实现都必须满足此接口
-type Command interface {
+type ICommand interface {
 	// GetUse 返回命令的使用标识符
 	// 例如: "check", "config:account", "config:mirror" 等
 	GetUse() string

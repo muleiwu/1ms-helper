@@ -1,9 +1,9 @@
-package Command
+package command
 
 import (
 	"github.com/spf13/cobra"
-	ConfigMirror2 "mliev.com/1ms-helper/app/Command/ConfigMirror"
-	"mliev.com/1ms-helper/app/Utils"
+	"mliev.com/1ms-helper/app/command/config_mirror"
+	"mliev.com/1ms-helper/app/utils"
 )
 
 type ConfigMirror struct{}
@@ -22,7 +22,7 @@ func (receiver ConfigMirror) GetLong() string {
 
 func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
 	// 检查Docker v2 API协议支持
-	dockerUtils := Utils.DockerUtils{}
+	dockerUtils := utils.DockerUtils{}
 	if !dockerUtils.ValidateDockerV2Support() {
 		return
 	}
@@ -33,11 +33,11 @@ func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
 // runInternal 内部执行方法，跳过Docker检查（用于Config命令调用）
 func (receiver ConfigMirror) runInternal(cmd *cobra.Command, args []string) {
 	// 检查是否是群晖系统
-	isRunningOnSynology := Utils.Utils{}.IsRunningOnSynology()
+	isRunningOnSynology := utils.Utils{}.IsRunningOnSynology()
 	if isRunningOnSynology {
 		// 运行在群晖系统上
-		ConfigMirror2.Synology{}.RunInternal(cmd, args)
+		config_mirror.Synology{}.RunInternal(cmd, args)
 	} else {
-		ConfigMirror2.Linux{}.RunInternal(cmd, args)
+		config_mirror.Linux{}.RunInternal(cmd, args)
 	}
 }

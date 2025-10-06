@@ -11,9 +11,9 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/muleiwu/axon"
+	"github.com/muleiwu/axon/pkg/question"
 	"github.com/spf13/cobra"
-	"mliev.com/1ms-helper/app/Lib"
-	"mliev.com/1ms-helper/app/Lib/Question"
 	"mliev.com/1ms-helper/config"
 )
 
@@ -47,12 +47,11 @@ var rootCmd = &cobra.Command{
 
 // showCommandSelectionMenu 显示命令选择菜单
 func showCommandSelectionMenu() {
-	ask := Lib.Ask{}
 
 	// 构建选择项列表
-	var items []Question.SelectionItem
+	var items []question.SelectionItem
 	for _, command := range config.Config {
-		items = append(items, Question.SelectionItem{
+		items = append(items, question.SelectionItem{
 			Label:       command.GetUse(),
 			Description: command.GetShort(),
 			Value:       command.GetUse(),
@@ -60,7 +59,7 @@ func showCommandSelectionMenu() {
 	}
 
 	// 显示选择菜单
-	selected := ask.Selection("请选择要执行的命令：", items)
+	selected := axon.Selection("请选择要执行的命令：", items)
 
 	// 如果用户选择退出
 	if selected == "exit" {
