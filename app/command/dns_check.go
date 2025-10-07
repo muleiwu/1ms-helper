@@ -337,7 +337,7 @@ func (receiver DNSCheck) performDockerPullTest(dockerUtils utils.DockerUtils) {
 	}
 
 	// 使用一个小的测试镜像进行拉取测试
-	testImage := "alpine:latest"
+	testImage := "docker.1ms.run/alpine:latest"
 	success, output := dockerUtils.TestDockerPull(testImage)
 
 	if !success {

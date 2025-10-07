@@ -5,7 +5,7 @@ go 1.25.0
 require (
 	github.com/go-resty/resty/v2 v2.16.5
 	github.com/gookit/color v1.6.0
-	github.com/muleiwu/axon v1.0.0
+	github.com/muleiwu/axon v1.0.2
 	github.com/spf13/cobra v1.10.1
 )
 
