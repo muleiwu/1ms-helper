@@ -23,6 +23,47 @@ import (
 type ConfigAccount struct {
 }
 
+// DeviceAuthPollResponse 设备授权轮询响应
+type DeviceAuthPollResponse struct {
+	Code int `json:"code"`
+	Data struct {
+		Status  string `json:"status"`
+		Message string `json:"message"`
+		Token   string `json:"token"`
+	} `json:"data"`
+	Msg string `json:"msg"`
+}
+
+// DeviceAuthRequestResponse 设备授权请求响应
+type DeviceAuthRequestResponse struct {
+	Code int `json:"code"`
+	Data struct {
+		Code          string `json:"code"`
+		Status        string `json:"status"`
+		DeviceName    string `json:"device_name"`
+		DeviceInfo    string `json:"device_info"`
+		RequestedAt   string `json:"requested_at"`
+		ExpiresAt     string `json:"expires_at"`
+		ApprovalExpAt string `json:"approval_exp_at"`
+	} `json:"data"`
+	Msg string `json:"msg"`
+}
+
+// DockerSecretResponse Docker 密钥创建响应
+type DockerSecretResponse struct {
+	Code int `json:"code"`
+	Data struct {
+		ID        int    `json:"id"`
+		UserID    int    `json:"user_id"`
+		Secret    string `json:"secret"`
+		Status    int    `json:"status"`
+		Remark    string `json:"remark"`
+		CreatedAt string `json:"created_at"`
+	} `json:"data"`
+	Message string `json:"message"`
+	Msg     string `json:"msg"`
+}
+
 func (receiver ConfigAccount) GetUse() string {
 	return "config:account"
 }
@@ -49,94 +90,49 @@ func (receiver ConfigAccount) Run(cmd *cobra.Command, args []string) {
 func (receiver ConfigAccount) runInternal(cmd *cobra.Command, args []string) {
 	//color.Info.Println(receiver.GetUse())
 
-	question := axon.Confirm("<warn>您确认已经在毫秒镜像注册账号?</>", false)
+	question := axon.Confirm("<warn>您确认已经在毫秒镜像注册账号?</>", true)
 
-	if question == false {
+	if !question {
 		color.Error.Println("请先注册账号，网址：https://1ms.run")
 		os.Exit(1)
 	}
 
-	account := axon.PhoneNumber("请输入您的账号: ", "")
-	password := axon.Password("请输入您的密码: ", "")
-	if account == "" || password == "" {
-		color.Error.Println("账号或密码不能为空")
+	// 执行设备授权流程
+	token, err := receiver.deviceAuthFlow()
+	if err != nil {
+		color.Error.Println(fmt.Sprintf("设备授权失败: %s", err.Error()))
 		os.Exit(1)
 	}
 
-	color.Notice.Println("正在验证账号信息，请稍候...")
-	err := receiver.testLogin(account, password)
+	color.Success.Println("设备授权成功!")
+	color.Notice.Println("正在创建密钥...")
+
+	// 创建 Docker 密钥
+	secret, err := receiver.createDockerSecret(token)
+	if err != nil {
+		color.Error.Println(fmt.Sprintf("创建密钥失败: %s", err.Error()))
+		os.Exit(1)
+	}
+
+	color.Success.Println("密钥创建成功!")
+
+	// 使用 "1ms" 作为账号，密钥作为密码
+	account := "1ms"
+	password := secret
+
+	// 继续原有的配置流程
+	err = receiver.configureRegistries(account, password)
 	if err != nil {
 		color.Error.Println(fmt.Sprintf("配置失败: %s", err.Error()))
 		os.Exit(1)
 	}
 }
 
-func (receiver ConfigAccount) testLogin(account, password string) error {
-	// 创建 resty 客户端
-	client := resty.New()
-	client.SetTimeout(30 * time.Second) // 设置30秒超时
-
-	// 构建请求
-	resp, err := client.R().
-		SetBasicAuth(account, password).   // 设置 Basic Auth
-		SetQueryParam("account", account). // 添加查询参数
-		Get("https://1ms.run/openapi/v1/auth/token")
-
-	if err != nil {
-		// 检查是否是超时错误
-		if strings.Contains(err.Error(), "timeout") || strings.Contains(err.Error(), "deadline") {
-			return fmt.Errorf("网络请求超时，请检查网络连接或稍后重试")
-		}
-		// 检查是否是DNS解析错误
-		if strings.Contains(err.Error(), "no such host") {
-			return fmt.Errorf("无法连接到1ms.run服务器，请检查网络连接")
-		}
-		return fmt.Errorf("网络请求失败: %v", err)
-	}
-
-	// 获取响应体
-	body := resp.Body()
-	statusCode := resp.StatusCode()
-
-	// 检查状态码
-	if statusCode != 200 {
-		switch statusCode {
-		case 401:
-			return fmt.Errorf("账号或密码错误，请检查后重试")
-		case 403:
-			return fmt.Errorf("账号被禁用或无权限访问")
-		case 404:
-			return fmt.Errorf("服务接口不存在，请联系技术支持")
-		case 500:
-			return fmt.Errorf("服务器内部错误，请稍后重试")
-		case 503:
-			return fmt.Errorf("服务暂时不可用，请稍后重试")
-		default:
-			return fmt.Errorf("登录验证失败 (状态码: %d): %s", statusCode, string(body))
-		}
-	}
-
-	// 解析 JSON 响应
-	var result map[string]any
-	if err := json.Unmarshal(body, &result); err != nil {
-		return fmt.Errorf("服务器响应格式错误: %v", err)
-	}
-
-	// 检查 token
-	if token, ok := result["token"].(string); !ok || token == "" {
-		// 检查是否有错误信息
-		if errMsg, exists := result["message"].(string); exists && errMsg != "" {
-			return fmt.Errorf("登录失败: %s", errMsg)
-		}
-		if errMsg, exists := result["error"].(string); exists && errMsg != "" {
-			return fmt.Errorf("登录失败: %s", errMsg)
-		}
-		return fmt.Errorf("登录失败: 账号或密码错误")
-	}
-
+// configureRegistries 配置镜像仓库
+func (receiver ConfigAccount) configureRegistries(account, password string) error {
 	config, err := receiver.readConfig()
 	if err != nil {
-		return errors.New(fmt.Sprintf("配置文件读取失败: %s", err.Error()))
+		return fmt.Errorf("配置文件读取失败: %s", err.Error())
 	}
 
 	auths, is := config["auths"].(map[string]any)
@@ -219,7 +215,7 @@ func (receiver ConfigAccount) testLogin(account, password string) error {
 
 	err = receiver.writeConfig(config)
 	if err != nil {
-		return errors.New(fmt.Sprintf("配置文件写入失败: %s", err.Error()))
+		return fmt.Errorf("配置文件写入失败: %s", err.Error())
 	}
 
 	color.Success.Println("账号配置成功")
@@ -369,53 +365,36 @@ func (receiver ConfigAccount) getLinuxConfigFilePath() (string, error) {
 
 // getLinuxUserHomeDir 获取Linux用户主目录的多种方法
 func (receiver ConfigAccount) getLinuxUserHomeDir() (string, error) {
-	var homeDir string
-	var lastErr error
-
 	// 方法1: 使用环境变量 $HOME (最常用和可靠的方法)
-	if homeDir = os.Getenv("HOME"); homeDir != "" {
+	if homeDir := os.Getenv("HOME"); homeDir != "" {
 		// 验证目录是否存在且可访问
 		if info, err := os.Stat(homeDir); err == nil && info.IsDir() {
 			return homeDir, nil
-		} else {
-			lastErr = fmt.Errorf("$HOME环境变量指向的目录不存在或不可访问: %s", homeDir)
 		}
 	}
 
 	// 方法2: 使用Go标准库方法
-	if homeDir, err := os.UserHomeDir(); err == nil {
+	if tmpDir, err := os.UserHomeDir(); err == nil {
 		// 验证目录是否存在且可访问
-		if info, err := os.Stat(homeDir); err == nil && info.IsDir() {
-			return homeDir, nil
-		} else {
-			lastErr = fmt.Errorf("os.UserHomeDir()返回的目录不存在或不可访问: %s", homeDir)
+		if info, err := os.Stat(tmpDir); err == nil && info.IsDir() {
+			return tmpDir, nil
 		}
-	} else {
-		lastErr = fmt.Errorf("os.UserHomeDir()调用失败: %v", err)
 	}
 
 	// 方法3: 通过当前用户信息获取
-	if homeDir, err := receiver.getHomeDirFromUser(); err == nil {
+	if tmpDir, err := receiver.getHomeDirFromUser(); err == nil {
 		// 验证目录是否存在且可访问
-		if info, err := os.Stat(homeDir); err == nil && info.IsDir() {
-			return homeDir, nil
-		} else {
-			lastErr = fmt.Errorf("用户信息获取的主目录不存在或不可访问: %s", homeDir)
+		if info, err := os.Stat(tmpDir); err == nil && info.IsDir() {
+			return tmpDir, nil
 		}
-	} else {
-		lastErr = fmt.Errorf("通过用户信息获取主目录失败: %v", err)
 	}
 
 	// 方法4: 通过解析/etc/passwd文件获取（最后的备用方案）
-	if homeDir, err := receiver.getHomeDirFromPasswd(); err == nil {
+	if tmpDir, err := receiver.getHomeDirFromPasswd(); err == nil {
 		// 验证目录是否存在且可访问
-		if info, err := os.Stat(homeDir); err == nil && info.IsDir() {
-			return homeDir, nil
-		} else {
-			lastErr = fmt.Errorf("/etc/passwd中的主目录不存在或不可访问: %s", homeDir)
+		if info, err := os.Stat(tmpDir); err == nil && info.IsDir() {
+			return tmpDir, nil
 		}
-	} else {
-		lastErr = fmt.Errorf("解析/etc/passwd文件失败: %v", err)
 	}
 
 	// 所有方法都失败了，返回详细的错误信息
@@ -425,13 +404,11 @@ func (receiver ConfigAccount) getLinuxUserHomeDir() (string, error) {
 3. 系统用户信息查询
 4. 解析 /etc/passwd 文件
 
-最后一个错误: %v
-
 故障排除建议:
 - 检查 $HOME 环境变量是否正确设置: echo $HOME
 - 确认当前用户有权限访问主目录
 - 检查文件系统是否正常挂载
-- 确认系统用户配置正常: id $(whoami)`, lastErr)
+- 确认系统用户配置正常: id $(whoami)`)
 }
 
 func (receiver ConfigAccount) getDarwinConfigFilePath() (string, error) {
@@ -496,4 +473,222 @@ func (receiver ConfigAccount) getHomeDirFromPasswd() (string, error) {
 	}
 
 	return "", fmt.Errorf("在/etc/passwd中未找到用户 %s (UID: %s)", currentUser.Username, currentUser.Uid)
+}
+
+// getDeviceName 获取设备主机名
+func (receiver ConfigAccount) getDeviceName() string {
+	hostname, err := os.Hostname()
+	if err != nil {
+		return "Unknown Device"
+	}
+	return hostname
+}
+
+// getDeviceInfo 获取设备系统信息
+func (receiver ConfigAccount) getDeviceInfo() string {
+	return fmt.Sprintf("%s %s", runtime.GOOS, runtime.GOARCH)
+}
+
+// deviceAuthFlow 执行设备授权流程
+func (receiver ConfigAccount) deviceAuthFlow() (string, error) {
+	// 提示用户访问网站生成授权码
+	color.Notice.Println("=== 设备授权登录 ===")
+	color.Info.Println("请按照以下步骤完成授权：")
+	color.Info.Println("1. 访问网站: https://1ms.run/user?menu=10")
+	color.Info.Println("2. 登录您的账号并生成授权码")
+	color.Info.Println("3. 在下方输入生成的 8 位授权码")
+	color.Info.Println("")
+
+	// 获取用户输入的授权码
+	code := axon.Question("请输入授权码: ", "")
+	if code == "" {
+		return "", errors.New("授权码不能为空")
+	}
+
+	// 验证授权码格式（8位数字）
+	if len(code) != 8 {
+		return "", errors.New("授权码必须是 8 位数字")
+	}
+
+	// 获取设备信息
+	deviceName := receiver.getDeviceName()
+	deviceInfo := receiver.getDeviceInfo()
+
+	// 请求授权
+	color.Notice.Println("正在提交授权请求...")
+	err := receiver.requestDeviceAuth(code, deviceName, deviceInfo)
+	if err != nil {
+		return "", fmt.Errorf("请求授权失败: %v", err)
+	}
+
+	color.Success.Println("授权请求已提交!")
+	color.Info.Println("请在网页上批准此设备的授权请求")
+	color.Notice.Println("等待授权中，请稍候...")
+
+	// 轮询授权结果
+	token, err := receiver.pollDeviceAuth(code)
+	if err != nil {
+		return "", fmt.Errorf("授权失败: %v", err)
+	}
+
+	return token, nil
+}
+
+// requestDeviceAuth 请求设备授权
+func (receiver ConfigAccount) requestDeviceAuth(code, deviceName, deviceInfo string) error {
+	client := resty.New()
+	client.SetTimeout(30 * time.Second)
+
+	resp, err := client.R().
+		SetHeader("Content-Type", "application/json").
+		SetBody(map[string]string{
+			"code":        code,
+			"device_name": deviceName,
+			"device_info": deviceInfo,
+		}).
+		Post("https://1ms.run/api/v1/auth/device/request")
+
+	if err != nil {
+		if strings.Contains(err.Error(), "timeout") || strings.Contains(err.Error(), "deadline") {
+			return fmt.Errorf("网络请求超时，请检查网络连接或稍后重试")
+		}
+		if strings.Contains(err.Error(), "no such host") {
+			return fmt.Errorf("无法连接到1ms.run服务器，请检查网络连接")
+		}
+		return fmt.Errorf("网络请求失败: %v", err)
+	}
+
+	// 解析响应
+	var result DeviceAuthRequestResponse
+	if err := json.Unmarshal(resp.Body(), &result); err != nil {
+		return fmt.Errorf("解析响应失败: %v", err)
+	}
+
+	// 检查响应码
+	if result.Code != 0 {
+		if result.Msg != "" {
+			return fmt.Errorf("%s", result.Msg)
+		}
+		return fmt.Errorf("请求失败 (错误码: %d)", result.Code)
+	}
+
+	return nil
+}
+
+// pollDeviceAuth 轮询设备授权结果
+func (receiver ConfigAccount) pollDeviceAuth(code string) (string, error) {
+	client := resty.New()
+	client.SetTimeout(10 * time.Second)
+
+	maxAttempts := 36 // 36 次 * 5 秒 = 180 秒
+	for i := 0; i < maxAttempts; i++ {
+		time.Sleep(5 * time.Second)
+
+		resp, err := client.R().
+			Get(fmt.Sprintf("https://1ms.run/api/v1/auth/device/poll/%s", code))
+
+		if err != nil {
+			// 网络错误，继续重试
+			continue
+		}
+
+		// 解析响应
+		var result DeviceAuthPollResponse
+		if err := json.Unmarshal(resp.Body(), &result); err != nil {
+			continue
+		}
+
+		// 检查响应码
+		if result.Code != 0 {
+			// 响应码不为0，可能是错误
+			if result.Msg != "" {
+				return "", fmt.Errorf("%s", result.Msg)
+			}
+			continue
+		}
+
+		// 根据状态处理
+		switch result.Data.Status {
+		case "approved":
+			// 授权成功，获取 token
+			if result.Data.Token != "" {
+				return result.Data.Token, nil
+			}
+			return "", fmt.Errorf("授权成功但未获取到 token")
+
+		case "rejected":
+			return "", fmt.Errorf("授权被拒绝")
+
+		case "pending", "requested":
+			// 继续等待
+			remaining := maxAttempts - i - 1
+			if remaining > 0 && i%3 == 0 { // 每15秒显示一次提示
+				color.Comment.Printf("仍在等待授权... (剩余约 %d 秒)\n", remaining*5)
+			}
+			continue
+
+		case "expired":
+			return "", fmt.Errorf("授权已过期")
+
+		default:
+			// 未知状态，继续等待
+			if i > 30 { // 超过150秒后显示错误
+				return "", fmt.Errorf("授权超时或已过期")
+			}
+			continue
+		}
+	}
+
+	return "", fmt.Errorf("授权超时，请重试")
+}
+
+// createDockerSecret 创建 Docker 密钥
+func (receiver ConfigAccount) createDockerSecret(token string) (string, error) {
+	client := resty.New()
+	client.SetTimeout(30 * time.Second)
+
+	// 生成备注信息
+	remark := fmt.Sprintf("CLI 设备授权 - %s", time.Now().Format("2006-01-02 15:04:05"))
+
+	resp, err := client.R().
+		SetHeader("Content-Type", "application/json").
+		SetHeader("Authorization", fmt.Sprintf("Bearer %s", token)).
+		SetBody(map[string]string{
+			"remark": remark,
+		}).
+		Post("https://1ms.run/api/v1/user/docker-secret")
+
+	if err != nil {
+		if strings.Contains(err.Error(), "timeout") || strings.Contains(err.Error(), "deadline") {
+			return "", fmt.Errorf("网络请求超时，请检查网络连接或稍后重试")
+		}
+		if strings.Contains(err.Error(), "no such host") {
+			return "", fmt.Errorf("无法连接到1ms.run服务器，请检查网络连接")
+		}
+		return "", fmt.Errorf("网络请求失败: %v", err)
+	}
+
+	// 解析响应获取密钥
+	var result DockerSecretResponse
+	if err := json.Unmarshal(resp.Body(), &result); err != nil {
+		return "", fmt.Errorf("解析响应失败: %v", err)
+	}
+
+	// 检查响应码
+	if result.Code != 200 && result.Code != 0 {
+		if result.Msg != "" {
+			return "", fmt.Errorf("创建密钥失败: %s", result.Msg)
+		}
+		if result.Message != "" {
+			return "", fmt.Errorf("创建密钥失败: %s", result.Message)
+		}
+		return "", fmt.Errorf("创建密钥失败 (错误码: %d)", result.Code)
+	}
+
+	// 获取密钥
+	if result.Data.Secret != "" {
+		return result.Data.Secret, nil
+	}
+
+	return "", fmt.Errorf("响应中未找到密钥信息")
 }
