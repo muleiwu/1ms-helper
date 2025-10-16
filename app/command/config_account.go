@@ -1,7 +1,9 @@
 package command
 
 import (
+	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -489,6 +491,15 @@ func (receiver ConfigAccount) getDeviceInfo() string {
 	return fmt.Sprintf("%s %s", runtime.GOOS, runtime.GOARCH)
 }
 
+// generateSecureKey 生成一个32字节的随机密钥（hex编码后为64字符）
+func (receiver ConfigAccount) generateSecureKey() (string, error) {
+	bytes := make([]byte, 32)
+	if _, err := rand.Read(bytes); err != nil {
+		return "", fmt.Errorf("生成随机密钥失败: %v", err)
+	}
+	return hex.EncodeToString(bytes), nil
+}
+
 // deviceAuthFlow 执行设备授权流程
 func (receiver ConfigAccount) deviceAuthFlow() (string, error) {
 	// 提示用户访问网站生成授权码
@@ -510,13 +521,19 @@ func (receiver ConfigAccount) deviceAuthFlow() (string, error) {
 		return "", errors.New("授权码必须是 8 位数字")
 	}
 
+	// 生成随机安全密钥，用于防止其他客户端API请求授权
+	secureKey, err := receiver.generateSecureKey()
+	if err != nil {
+		return "", fmt.Errorf("生成安全密钥失败: %v", err)
+	}
+
 	// 获取设备信息
 	deviceName := receiver.getDeviceName()
 	deviceInfo := receiver.getDeviceInfo()
 
 	// 请求授权
 	color.Notice.Println("正在提交授权请求...")
-	err := receiver.requestDeviceAuth(code, deviceName, deviceInfo)
+	err = receiver.requestDeviceAuth(code, deviceName, deviceInfo, secureKey)
 	if err != nil {
 		return "", fmt.Errorf("请求授权失败: %v", err)
 	}
@@ -526,7 +543,7 @@ func (receiver ConfigAccount) deviceAuthFlow() (string, error) {
 	color.Notice.Println("等待授权中，请稍候...")
 
 	// 轮询授权结果
-	token, err := receiver.pollDeviceAuth(code)
+	token, err := receiver.pollDeviceAuth(code, secureKey)
 	if err != nil {
 		return "", fmt.Errorf("授权失败: %v", err)
 	}
@@ -535,7 +552,7 @@ func (receiver ConfigAccount) deviceAuthFlow() (string, error) {
 }
 
 // requestDeviceAuth 请求设备授权
-func (receiver ConfigAccount) requestDeviceAuth(code, deviceName, deviceInfo string) error {
+func (receiver ConfigAccount) requestDeviceAuth(code, deviceName, deviceInfo, secureKey string) error {
 	client := resty.New()
 	client.SetTimeout(30 * time.Second)
 
@@ -545,6 +562,7 @@ func (receiver ConfigAccount) requestDeviceAuth(code, deviceName, deviceInfo str
 			"code":        code,
 			"device_name": deviceName,
 			"device_info": deviceInfo,
+			"secure_key":  secureKey,
 		}).
 		Post("https://1ms.run/api/v1/auth/device/request")
 
@@ -576,7 +594,7 @@ func (receiver ConfigAccount) requestDeviceAuth(code, deviceName, deviceInfo str
 }
 
 // pollDeviceAuth 轮询设备授权结果
-func (receiver ConfigAccount) pollDeviceAuth(code string) (string, error) {
+func (receiver ConfigAccount) pollDeviceAuth(code, secureKey string) (string, error) {
 	client := resty.New()
 	client.SetTimeout(10 * time.Second)
 
@@ -585,6 +603,7 @@ func (receiver ConfigAccount) pollDeviceAuth(code string) (string, error) {
 		time.Sleep(5 * time.Second)
 
 		resp, err := client.R().
+			SetQueryParam("secure_key", secureKey).
 			Get(fmt.Sprintf("https://1ms.run/api/v1/auth/device/poll/%s", code))
 
 		if err != nil {
