@@ -647,8 +647,12 @@ func (receiver ConfigAccount) createDockerSecret(token string) (string, error) {
 	client := resty.New()
 	client.SetTimeout(30 * time.Second)
 
+	// 获取设备信息
+	deviceName := receiver.getDeviceName()
+	deviceInfo := receiver.getDeviceInfo()
+
 	// 生成备注信息
-	remark := fmt.Sprintf("CLI 设备授权 - %s", time.Now().Format("2006-01-02 15:04:05"))
+	remark := fmt.Sprintf("CLI 设备授权 - %s(%s) - %s", deviceName, deviceInfo, time.Now().Format("2006-01-02 15:04:05"))
 
 	resp, err := client.R().
 		SetHeader("Content-Type", "application/json").

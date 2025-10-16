@@ -24,9 +24,8 @@ help: ## 显示帮助信息
 
 build: ## 构建应用程序
 	@echo "🔨 构建 $(APP_NAME)..."
-	@mkdir -p $(BUILD_DIR)
-	$(GO) build $(GOFLAGS) -o $(BUILD_DIR)/$(APP_NAME) main.go
-	@echo "✅ 构建完成: $(BUILD_DIR)/$(APP_NAME)"
+	goreleaser release --snapshot --clean
+	@echo "✅ 构建完成: dist/"
 
 run: ## 运行应用程序
 	@echo "🚀 运行 $(APP_NAME)..."
