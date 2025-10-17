@@ -99,24 +99,66 @@ func (receiver ConfigAccount) runInternal(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
+	var secret string
+
 	// 执行设备授权流程
 	token, err := receiver.deviceAuthFlow()
 	if err != nil {
 		color.Error.Println(fmt.Sprintf("设备授权失败: %s", err.Error()))
-		os.Exit(1)
+		color.Warn.Println("")
+		color.Warn.Println("=== 手动输入密钥 ===")
+		color.Notice.Println("您可以选择手动输入密钥来继续配置")
+		color.Info.Println("1. 访问: https://1ms.run/user?menu=9")
+		color.Info.Println("2. 登录您的账号并新增一个密钥")
+		color.Info.Println("3. 复制生成的密钥并在下方输入")
+		color.Info.Println("")
+
+		useManual := axon.Confirm("是否手动输入密钥？", true)
+		if !useManual {
+			os.Exit(1)
+		}
+
+		secret = axon.Question("请输入密钥: ", "")
+		secret = strings.TrimSpace(secret)
+		if secret == "" {
+			color.Error.Println("密钥不能为空")
+			os.Exit(1)
+		}
+
+		color.Success.Println("密钥已输入!")
+	} else {
+		color.Success.Println("设备授权成功!")
+		color.Notice.Println("正在创建密钥...")
+
+		// 创建 Docker 密钥
+		secret, err = receiver.createDockerSecret(token)
+		if err != nil {
+			color.Error.Println(fmt.Sprintf("创建密钥失败: %s", err.Error()))
+			color.Warn.Println("")
+			color.Warn.Println("=== 手动输入密钥 ===")
+			color.Notice.Println("您可以选择手动输入密钥来继续配置")
+			color.Info.Println("1. 访问: https://1ms.run/user?menu=9")
+			color.Info.Println("2. 登录您的账号并新增一个密钥")
+			color.Info.Println("3. 复制生成的密钥并在下方输入")
+			color.Info.Println("")
+
+			useManual := axon.Confirm("是否手动输入密钥？", true)
+			if !useManual {
+				os.Exit(1)
+			}
+
+			secret = axon.Question("请输入密钥: ", "")
+			secret = strings.TrimSpace(secret)
+			if secret == "" {
+				color.Error.Println("密钥不能为空")
+				os.Exit(1)
+			}
+
+			color.Success.Println("密钥已输入!")
+		} else {
+			color.Success.Println("密钥创建成功!")
+		}
 	}
-
-	color.Success.Println("设备授权成功!")
-	color.Notice.Println("正在创建密钥...")
-
-	// 创建 Docker 密钥
-	secret, err := receiver.createDockerSecret(token)
-	if err != nil {
-		color.Error.Println(fmt.Sprintf("创建密钥失败: %s", err.Error()))
-		os.Exit(1)
-	}
-
-	color.Success.Println("密钥创建成功!")
 
 	// 使用 "1ms" 作为账号，密钥作为密码
 	account := "1ms"
