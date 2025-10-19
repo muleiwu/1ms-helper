@@ -163,6 +163,15 @@ func (receiver ConfigAccount) configureWithCredentialHelper(account, password, c
 
 	// 对每个仓库存储凭据
 	for _, registry := range registries {
+
+		if registry == "https://index.docker.io/v1/" {
+			err := credHelper.StoreCredential(helperPath, registry, account, password)
+			if err != nil {
+				return fmt.Errorf("配置仓库 docker.io 失败: %v", err)
+			}
+			continue
+		}
+
 		color.Notice.Printf("正在配置仓库: %s\n", registry)
 
 		err := credHelper.StoreCredential(helperPath, registry, account, password)
