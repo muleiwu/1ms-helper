@@ -10,7 +10,9 @@ package utils
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"time"
 
@@ -370,4 +372,159 @@ func (receiver DockerUtils) ValidateDockerV2Support() bool {
 
 	// 版本支持，静默通过检查
 	return true
+}
+
+// RestartDockerDesktop 重启 Docker Desktop（macOS 和 Windows）
+func (receiver DockerUtils) RestartDockerDesktop() {
+	is := axon.Confirm("是否重新启动 Docker Desktop 以便生效配置？", true)
+
+	if !is {
+		color.Warn.Println("未重新启动 Docker Desktop，请手动重启以便生效！！！")
+		receiver.showDockerDesktopRestartInstructions()
+		return
+	}
+
+	color.Notice.Println("即将重新启动 Docker Desktop...")
+
+	var err error
+	switch runtime.GOOS {
+	case "darwin":
+		err = receiver.restartDockerDesktopMacOS()
+	case "windows":
+		err = receiver.restartDockerDesktopWindows()
+	default:
+		color.Error.Println("❌ 不支持的操作系统")
+		return
+	}
+
+	if err != nil {
+		color.Error.Printf("❌ 重启 Docker Desktop 失败: %v\n", err)
+		receiver.showDockerDesktopRestartInstructions()
+		return
+	}
+
+	color.Success.Println("✅ Docker Desktop 重启命令已执行")
+	color.Notice.Println("等待 Docker Desktop 启动...")
+
+	// 等待 Docker 服务就绪
+	receiver.waitForDockerReady()
+}
+
+// restartDockerDesktopMacOS 重启 macOS 上的 Docker Desktop
+func (receiver DockerUtils) restartDockerDesktopMacOS() error {
+	color.Notice.Println("执行: 退出 Docker Desktop...")
+
+	// 1. 退出 Docker Desktop
+	cmd := exec.Command("osascript", "-e", "quit app \"Docker\"")
+	if err := cmd.Run(); err != nil {
+		// 忽略退出错误，因为 Docker 可能已经关闭
+		color.Warn.Printf("⚠️  退出命令执行异常（可能 Docker 已关闭）: %v\n", err)
+	}
+
+	// 2. 等待 3 秒确保完全退出
+	color.Notice.Println("等待 Docker Desktop 完全退出...")
+	time.Sleep(3 * time.Second)
+
+	// 3. 重新启动 Docker Desktop
+	color.Notice.Println("执行: 启动 Docker Desktop...")
+	cmd = exec.Command("open", "-a", "Docker")
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("启动 Docker Desktop 失败: %v", err)
+	}
+
+	return nil
+}
+
+// restartDockerDesktopWindows 重启 Windows 上的 Docker Desktop
+func (receiver DockerUtils) restartDockerDesktopWindows() error {
+	color.Notice.Println("执行: 关闭 Docker Desktop...")
+
+	// 1. 关闭 Docker Desktop
+	cmd := exec.Command("taskkill", "/F", "/IM", "Docker Desktop.exe")
+	if err := cmd.Run(); err != nil {
+		// 忽略关闭错误，因为 Docker Desktop 可能已经关闭
+		color.Warn.Printf("⚠️  关闭命令执行异常（可能 Docker Desktop 已关闭）: %v\n", err)
+	}
+
+	// 2. 等待 3 秒确保完全退出
+	color.Notice.Println("等待 Docker Desktop 完全退出...")
+	time.Sleep(3 * time.Second)
+
+	// 3. 尝试找到并启动 Docker Desktop
+	color.Notice.Println("执行: 启动 Docker Desktop...")
+
+	// 尝试常见的安装路径
+	paths := []string{
+		"C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe",
+		os.Getenv("ProgramFiles") + "\\Docker\\Docker\\Docker Desktop.exe",
+		os.Getenv("ProgramFiles(x86)") + "\\Docker\\Docker\\Docker Desktop.exe",
+	}
+
+	for _, path := range paths {
+		if _, err := os.Stat(path); err == nil {
+			color.Notice.Printf("找到 Docker Desktop: %s\n", path)
+			cmd := exec.Command(path)
+			if err := cmd.Start(); err != nil {
+				return fmt.Errorf("启动 Docker Desktop 失败: %v", err)
+			}
+			return nil
+		}
+	}
+
+	return fmt.Errorf("未找到 Docker Desktop 安装路径")
+}
+
+// showDockerDesktopRestartInstructions 显示手动重启 Docker Desktop 的说明
+func (receiver DockerUtils) showDockerDesktopRestartInstructions() {
+	color.Notice.Println("\n手动重启 Docker Desktop 步骤：")
+
+	switch runtime.GOOS {
+	case "darwin":
+		color.Info.Println("macOS:")
+		color.Info.Println("1. 点击顶部菜单栏的 Docker 图标")
+		color.Info.Println("2. 选择 'Quit Docker Desktop'")
+		color.Info.Println("3. 从应用程序文件夹重新打开 Docker Desktop")
+		color.Info.Println("")
+		color.Info.Println("或在终端执行：")
+		color.Comment.Println("osascript -e 'quit app \"Docker\"' && open -a Docker")
+	case "windows":
+		color.Info.Println("Windows:")
+		color.Info.Println("1. 右键点击系统托盘的 Docker 图标")
+		color.Info.Println("2. 选择 'Quit Docker Desktop'")
+		color.Info.Println("3. 从开始菜单重新打开 Docker Desktop")
+		color.Info.Println("")
+		color.Info.Println("或在命令提示符执行：")
+		color.Comment.Println("taskkill /F /IM \"Docker Desktop.exe\" && start \"\" \"C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe\"")
+	}
+}
+
+// waitForDockerReady 等待 Docker 服务就绪
+func (receiver DockerUtils) waitForDockerReady() {
+	maxRetries := 30 // 最多等待 30 次，每次 2 秒，共 60 秒
+	retryInterval := 2 * time.Second
+
+	for i := 0; i < maxRetries; i++ {
+		time.Sleep(retryInterval)
+
+		// 尝试执行 docker info
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		cmd := exec.CommandContext(ctx, "docker", "info")
+		err := cmd.Run()
+		cancel()
+
+		if err == nil {
+			color.Success.Println("✅ Docker 服务已就绪")
+			// 验证配置
+			receiver.verifyDockerStatus()
+			return
+		}
+
+		if i%5 == 0 && i > 0 {
+			color.Notice.Printf("仍在等待 Docker 服务启动... (%d/%d)\n", i, maxRetries)
+		}
+	}
+
+	color.Warn.Println("⚠️  等待超时，Docker 服务可能需要更长时间启动")
+	color.Notice.Println("请手动检查 Docker Desktop 是否正常运行")
+	color.Notice.Println("您可以执行 'docker info' 来验证 Docker 服务状态")
 }
