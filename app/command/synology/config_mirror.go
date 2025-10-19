@@ -1,4 +1,4 @@
-package remove_mirror
+package synology
 
 import (
 	"os/exec"
@@ -8,16 +8,21 @@ import (
 	"mliev.com/1ms-helper/app/utils"
 )
 
-type Synology struct {
+type ConfigMirror struct {
 }
 
-func (receiver Synology) Run(cmd *cobra.Command, args []string) {
+func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
 	// 检查Docker v2 API协议支持
 	dockerUtils := utils.DockerUtils{}
 	if !dockerUtils.ValidateDockerV2Support() {
 		return
 	}
 
+	receiver.RunInternal(cmd, args)
+}
+
+// RunInternal 内部执行方法，跳过Docker检查（用于Config命令调用）
+func (receiver ConfigMirror) RunInternal(cmd *cobra.Command, args []string) {
 	// 检查是否是群晖系统
 	color.Info.Printf("群晖系统内核：%s 平台：%s 版本：%s", utils.Synology{}.GetDSMVersion(), utils.Synology{}.GetPlatform(), utils.Synology{}.GetDSMVersion())
 
@@ -43,7 +48,7 @@ func (receiver Synology) Run(cmd *cobra.Command, args []string) {
 	println(string(out))
 }
 
-func (receiver Synology) checkFileExists(path string) bool {
+func (receiver ConfigMirror) checkFileExists(path string) bool {
 	cmdStr := "ls " + path
 	out, err := exec.Command("sh", "-c", cmdStr).Output()
 	if err != nil {

@@ -1,8 +1,14 @@
 package command
 
 import (
+	"runtime"
+
+	"github.com/gookit/color"
 	"github.com/spf13/cobra"
-	"mliev.com/1ms-helper/app/command/remove_mirror"
+	"mliev.com/1ms-helper/app/command/darwin"
+	"mliev.com/1ms-helper/app/command/linux"
+	"mliev.com/1ms-helper/app/command/synology"
+	"mliev.com/1ms-helper/app/command/windows"
 	"mliev.com/1ms-helper/app/utils"
 )
 
@@ -28,13 +34,22 @@ func (receiver RemoveMirror) Run(cmd *cobra.Command, args []string) {
 		return
 	}
 
-	// 检查是否是群晖系统
-	isRunningOnSynology := utils.Utils{}.IsRunningOnSynology()
-	if isRunningOnSynology {
-		// 运行在群晖系统上
-		remove_mirror.Synology{}.Run(cmd, args)
-	} else {
-		remove_mirror.Linux{}.Run(cmd, args)
+	// 群晖检测优先
+	utilsInstance := utils.Utils{}
+	if utilsInstance.IsRunningOnSynology() {
+		synology.RemoveMirror{}.Run(cmd, args)
+		return
 	}
 
+	// 根据runtime.GOOS路由
+	switch runtime.GOOS {
+	case "linux":
+		linux.RemoveMirror{}.Run(cmd, args)
+	case "windows":
+		windows.RemoveMirror{}.Run(cmd, args)
+	case "darwin":
+		darwin.RemoveMirror{}.Run(cmd, args)
+	default:
+		color.Error.Printf("不支持的操作系统: %s\n", runtime.GOOS)
+	}
 }

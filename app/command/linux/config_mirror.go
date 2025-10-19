@@ -1,4 +1,4 @@
-package config_mirror
+package linux
 
 import (
 	"encoding/json"
@@ -16,10 +16,10 @@ import (
 	"mliev.com/1ms-helper/app/utils"
 )
 
-type Linux struct {
+type ConfigMirror struct {
 }
 
-func (receiver Linux) Run(cmd *cobra.Command, args []string) {
+func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
 	// 检查Docker v2 API协议支持
 	dockerUtils := utils.DockerUtils{}
 	if !dockerUtils.ValidateDockerV2Support() {
@@ -30,7 +30,7 @@ func (receiver Linux) Run(cmd *cobra.Command, args []string) {
 }
 
 // RunInternal 内部执行方法，跳过Docker检查（用于Config命令调用）
-func (receiver Linux) RunInternal(cmd *cobra.Command, args []string) {
+func (receiver ConfigMirror) RunInternal(cmd *cobra.Command, args []string) {
 	path, err := receiver.getConfigFilePath()
 	if err != nil {
 		color.Errorln("文件不存在，路径：%s", path)
@@ -94,7 +94,7 @@ func (receiver Linux) RunInternal(cmd *cobra.Command, args []string) {
 	receiver.reloadDocker()
 }
 
-func (receiver Linux) Command(name string, arg ...string) []byte {
+func (receiver ConfigMirror) Command(name string, arg ...string) []byte {
 	command := exec.Command(name, arg...)
 	out, err := command.Output()
 	if err != nil {
@@ -105,7 +105,7 @@ func (receiver Linux) Command(name string, arg ...string) []byte {
 }
 
 // Helper functions
-func (receiver Linux) containsMirror(url string, mirrors []any) bool {
+func (receiver ConfigMirror) containsMirror(url string, mirrors []any) bool {
 	for _, mirror := range mirrors {
 		if mirror.(string) == url {
 			return true
@@ -114,12 +114,12 @@ func (receiver Linux) containsMirror(url string, mirrors []any) bool {
 	return false
 }
 
-func (receiver Linux) reloadDocker() {
+func (receiver ConfigMirror) reloadDocker() {
 	dockerUtils := utils.DockerUtils{}
 	dockerUtils.ReloadDocker()
 }
 
-func (receiver Linux) removeMirror(url string, mirrors []any) []any {
+func (receiver ConfigMirror) removeMirror(url string, mirrors []any) []any {
 	var result []any
 	for _, mirror := range mirrors {
 		if mirror != url {
@@ -129,7 +129,7 @@ func (receiver Linux) removeMirror(url string, mirrors []any) []any {
 	return result
 }
 
-func (receiver Linux) writeConfig(config map[string]any) error {
+func (receiver ConfigMirror) writeConfig(config map[string]any) error {
 	configFilePath, err := receiver.getConfigFilePath()
 	if err != nil {
 		return fmt.Errorf("获取配置文件路径失败: %s", err.Error())
@@ -152,7 +152,7 @@ func (receiver Linux) writeConfig(config map[string]any) error {
 	return nil
 }
 
-func (receiver Linux) ensureDirectoryExists(filePath string) error {
+func (receiver ConfigMirror) ensureDirectoryExists(filePath string) error {
 	dir := filepath.Dir(filePath)
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		if err := os.MkdirAll(dir, 0755); err != nil {
@@ -162,7 +162,7 @@ func (receiver Linux) ensureDirectoryExists(filePath string) error {
 	return nil
 }
 
-func (receiver Linux) readConfig() (map[string]any, error) {
+func (receiver ConfigMirror) readConfig() (map[string]any, error) {
 	path, err := receiver.getConfigFilePath()
 	if err != nil {
 		return nil, err
@@ -196,7 +196,7 @@ func (receiver Linux) readConfig() (map[string]any, error) {
 
 }
 
-func (receiver Linux) getConfigFilePath() (string, error) {
+func (receiver ConfigMirror) getConfigFilePath() (string, error) {
 	switch runtime.GOOS {
 	case "linux":
 		return receiver.getLinuxConfigFilePath(), nil
@@ -207,7 +207,7 @@ func (receiver Linux) getConfigFilePath() (string, error) {
 	}
 }
 
-func (receiver Linux) getLinuxConfigFilePath() string {
+func (receiver ConfigMirror) getLinuxConfigFilePath() string {
 
 	output := receiver.Command("bash", "-c", "ps aux | grep dockerd | grep -v grep")
 
@@ -239,7 +239,7 @@ func (receiver Linux) getLinuxConfigFilePath() string {
 	return "/etc/docker/daemon.json"
 }
 
-func (receiver Linux) parseCommand(command string) map[string]string {
+func (receiver ConfigMirror) parseCommand(command string) map[string]string {
 	// 初始化结果存储
 	params := make(map[string]string)
 
@@ -277,7 +277,7 @@ func (receiver Linux) parseCommand(command string) map[string]string {
 
 // getDockerServiceType 检测Docker服务管理方式
 // 返回: "snap", "service", "systemctl"
-func (receiver Linux) getDockerServiceType() string {
+func (receiver ConfigMirror) getDockerServiceType() string {
 	utils := utils.Utils{}
 
 	// 首先检查是否为snap安装
@@ -316,7 +316,7 @@ func (receiver Linux) getDockerServiceType() string {
 }
 
 // checkAndFixDockerDNS 检查并修复Docker DNS配置
-func (receiver Linux) checkAndFixDockerDNS(config map[string]any) {
+func (receiver ConfigMirror) checkAndFixDockerDNS(config map[string]any) {
 	color.Notice.Println("🔍 检查Docker DNS配置...")
 
 	// 获取当前DNS配置
@@ -366,7 +366,7 @@ func (receiver Linux) checkAndFixDockerDNS(config map[string]any) {
 }
 
 // getCurrentDNSConfig 获取当前Docker DNS配置
-func (receiver Linux) getCurrentDNSConfig(config map[string]any) []string {
+func (receiver ConfigMirror) getCurrentDNSConfig(config map[string]any) []string {
 	dnsInterface, exists := config["dns"]
 	if !exists {
 		return []string{}
@@ -388,17 +388,17 @@ func (receiver Linux) getCurrentDNSConfig(config map[string]any) []string {
 }
 
 // ReadConfig 导出版本的readConfig方法，供外部包调用
-func (receiver Linux) ReadConfig() (map[string]any, error) {
+func (receiver ConfigMirror) ReadConfig() (map[string]any, error) {
 	return receiver.readConfig()
 }
 
 // WriteConfig 导出版本的writeConfig方法，供外部包调用
-func (receiver Linux) WriteConfig(config map[string]any) error {
+func (receiver ConfigMirror) WriteConfig(config map[string]any) error {
 	return receiver.writeConfig(config)
 }
 
 // testDNSServerConnectivity 测试DNS服务器连通性
-func (receiver Linux) testDNSServerConnectivity(dnsServer string) bool {
+func (receiver ConfigMirror) testDNSServerConnectivity(dnsServer string) bool {
 	// 使用nslookup或dig测试DNS服务器
 	cmd := exec.Command("timeout", "5", "nslookup", "1ms.run", dnsServer)
 	err := cmd.Run()
@@ -406,14 +406,14 @@ func (receiver Linux) testDNSServerConnectivity(dnsServer string) bool {
 }
 
 // testDNSResolution 测试域名解析
-func (receiver Linux) testDNSResolution(domain string) bool {
+func (receiver ConfigMirror) testDNSResolution(domain string) bool {
 	cmd := exec.Command("timeout", "5", "nslookup", domain)
 	err := cmd.Run()
 	return err == nil
 }
 
 // testDockerDomainResolution 测试Docker相关域名解析
-func (receiver Linux) testDockerDomainResolution() bool {
+func (receiver ConfigMirror) testDockerDomainResolution() bool {
 	testDomains := []string{
 		"docker.1ms.run",
 		"ghcr.1ms.run",
@@ -431,7 +431,7 @@ func (receiver Linux) testDockerDomainResolution() bool {
 }
 
 // suggestDNSFix 建议DNS修复方案
-func (receiver Linux) suggestDNSFix(config map[string]any) {
+func (receiver ConfigMirror) suggestDNSFix(config map[string]any) {
 	color.Notice.Println("\n🔧 DNS问题修复建议:")
 
 	// 推荐的DNS服务器
@@ -457,7 +457,7 @@ func (receiver Linux) suggestDNSFix(config map[string]any) {
 }
 
 // suggestDNSOptimization 建议DNS优化
-func (receiver Linux) suggestDNSOptimization(config map[string]any, workingDNS []string) {
+func (receiver ConfigMirror) suggestDNSOptimization(config map[string]any, workingDNS []string) {
 	color.Notice.Println("\n🔧 DNS配置优化建议:")
 	color.Info.Printf("检测到以下DNS服务器工作正常: %v\n", workingDNS)
 
@@ -468,7 +468,7 @@ func (receiver Linux) suggestDNSOptimization(config map[string]any, workingDNS [
 }
 
 // applyDNSFix 应用DNS修复
-func (receiver Linux) applyDNSFix(config map[string]any, recommendedDNS []string) {
+func (receiver ConfigMirror) applyDNSFix(config map[string]any, recommendedDNS []string) {
 	// 测试推荐的DNS服务器，选择可用的
 	workingDNS := []string{}
 
@@ -512,7 +512,7 @@ func (receiver Linux) applyDNSFix(config map[string]any, recommendedDNS []string
 }
 
 // optimizeDNSConfig 优化DNS配置
-func (receiver Linux) optimizeDNSConfig(config map[string]any, workingDNS []string) {
+func (receiver ConfigMirror) optimizeDNSConfig(config map[string]any, workingDNS []string) {
 	if len(workingDNS) > 0 {
 		// 转换为interface{}切片
 		dnsInterface := make([]interface{}, len(workingDNS))

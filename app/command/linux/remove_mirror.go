@@ -1,4 +1,4 @@
-package remove_mirror
+package linux
 
 import (
 	"encoding/json"
@@ -17,10 +17,10 @@ import (
 	"mliev.com/1ms-helper/app/utils"
 )
 
-type Linux struct {
+type RemoveMirror struct {
 }
 
-func (receiver Linux) Run(cmd *cobra.Command, args []string) {
+func (receiver RemoveMirror) Run(cmd *cobra.Command, args []string) {
 	// 检查Docker v2 API协议支持
 	dockerUtils := utils.DockerUtils{}
 	if !dockerUtils.ValidateDockerV2Support() {
@@ -72,7 +72,7 @@ func (receiver Linux) Run(cmd *cobra.Command, args []string) {
 	receiver.reloadDocker()
 }
 
-func (receiver Linux) Command(name string, arg ...string) []byte {
+func (receiver RemoveMirror) Command(name string, arg ...string) []byte {
 	command := exec.Command(name, arg...)
 	out, err := command.Output()
 	if err != nil {
@@ -83,7 +83,7 @@ func (receiver Linux) Command(name string, arg ...string) []byte {
 }
 
 // Helper functions
-func (receiver Linux) containsMirror(url string, mirrors []any) bool {
+func (receiver RemoveMirror) containsMirror(url string, mirrors []any) bool {
 	for _, mirror := range mirrors {
 		if mirror.(string) == url {
 			return true
@@ -92,7 +92,7 @@ func (receiver Linux) containsMirror(url string, mirrors []any) bool {
 	return false
 }
 
-func (receiver Linux) reloadDocker() {
+func (receiver RemoveMirror) reloadDocker() {
 
 	is := axon.Confirm("是否重新加载Docker配置文件（重启Docker）已便生效配置？", false)
 
@@ -125,7 +125,7 @@ func (receiver Linux) reloadDocker() {
 	fmt.Println(string(command))
 }
 
-func (receiver Linux) removeMirror(url string, mirrors []any) []any {
+func (receiver RemoveMirror) removeMirror(url string, mirrors []any) []any {
 	var result []any
 	for _, mirror := range mirrors {
 		if mirror != url {
@@ -135,7 +135,7 @@ func (receiver Linux) removeMirror(url string, mirrors []any) []any {
 	return result
 }
 
-func (receiver Linux) writeConfig(config map[string]any) error {
+func (receiver RemoveMirror) writeConfig(config map[string]any) error {
 	configFilePath, err := receiver.getConfigFilePath()
 	if err != nil {
 		return fmt.Errorf("获取配置文件路径失败: %s", err.Error())
@@ -170,7 +170,7 @@ func (receiver Linux) writeConfig(config map[string]any) error {
 	return nil
 }
 
-func (receiver Linux) ensureDirectoryExists(filePath string) error {
+func (receiver RemoveMirror) ensureDirectoryExists(filePath string) error {
 	dir := filepath.Dir(filePath)
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		if err := os.MkdirAll(dir, 0755); err != nil {
@@ -180,7 +180,7 @@ func (receiver Linux) ensureDirectoryExists(filePath string) error {
 	return nil
 }
 
-func (receiver Linux) readConfig() (map[string]any, error) {
+func (receiver RemoveMirror) readConfig() (map[string]any, error) {
 	path, err := receiver.getConfigFilePath()
 	if err != nil {
 		return nil, err
@@ -214,7 +214,7 @@ func (receiver Linux) readConfig() (map[string]any, error) {
 
 }
 
-func (receiver Linux) getConfigFilePath() (string, error) {
+func (receiver RemoveMirror) getConfigFilePath() (string, error) {
 	switch runtime.GOOS {
 	case "linux":
 		return receiver.getLinuxConfigFilePath(), nil
@@ -225,7 +225,7 @@ func (receiver Linux) getConfigFilePath() (string, error) {
 	}
 }
 
-func (receiver Linux) getLinuxConfigFilePath() string {
+func (receiver RemoveMirror) getLinuxConfigFilePath() string {
 
 	output := receiver.Command("bash", "-c", "ps aux | grep dockerd | grep -v grep")
 
@@ -257,7 +257,7 @@ func (receiver Linux) getLinuxConfigFilePath() string {
 	return "/etc/docker/daemon.json"
 }
 
-func (receiver Linux) parseCommand(command string) map[string]string {
+func (receiver RemoveMirror) parseCommand(command string) map[string]string {
 	// 初始化结果存储
 	params := make(map[string]string)
 
@@ -294,7 +294,7 @@ func (receiver Linux) parseCommand(command string) map[string]string {
 }
 
 // 检查docker 是否是snap 安装的
-func (receiver Linux) isSnap() bool {
+func (receiver RemoveMirror) isSnap() bool {
 	// 检查 snap 命令是否存在
 	_, err := exec.LookPath("snap")
 	if err != nil {
