@@ -84,7 +84,7 @@ func (receiver ConfigAccount) RunInternal(cmd *cobra.Command, args []string) {
 	var secret string
 
 	// 执行设备授权流程
-	token, err := receiver.deviceAuthFlow()
+	token, err := receiver.DeviceAuthFlow()
 	if err != nil {
 		color.Error.Println(fmt.Sprintf("设备授权失败: %s", err.Error()))
 		color.Warn.Println("")
@@ -113,7 +113,7 @@ func (receiver ConfigAccount) RunInternal(cmd *cobra.Command, args []string) {
 		color.Notice.Println("正在创建密钥...")
 
 		// 创建 Docker 密钥
-		secret, err = receiver.createDockerSecret(token)
+		secret, err = receiver.CreateDockerSecret(token)
 		if err != nil {
 			color.Error.Println(fmt.Sprintf("创建密钥失败: %s", err.Error()))
 			color.Warn.Println("")
@@ -477,8 +477,8 @@ func (receiver ConfigAccount) generateSecureKey() (string, error) {
 	return hex.EncodeToString(bytes), nil
 }
 
-// deviceAuthFlow 执行设备授权流程
-func (receiver ConfigAccount) deviceAuthFlow() (string, error) {
+// DeviceAuthFlow 执行设备授权流程（导出方法，供子类使用）
+func (receiver ConfigAccount) DeviceAuthFlow() (string, error) {
 	// 提示用户访问网站生成授权码
 	color.Notice.Println("=== 设备授权登录 ===")
 	color.Info.Println("请按照以下步骤完成授权：")
@@ -638,8 +638,8 @@ func (receiver ConfigAccount) pollDeviceAuth(code, secureKey string) (string, er
 	return "", fmt.Errorf("授权超时，请重试")
 }
 
-// createDockerSecret 创建 Docker 密钥
-func (receiver ConfigAccount) createDockerSecret(token string) (string, error) {
+// CreateDockerSecret 创建 Docker 密钥（导出方法，供子类使用）
+func (receiver ConfigAccount) CreateDockerSecret(token string) (string, error) {
 	client := resty.New()
 	client.SetTimeout(30 * time.Second)
 
