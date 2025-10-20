@@ -300,3 +300,71 @@ func (receiver AuthUtils) CreateDockerSecret(token string, deviceInfo string) (s
 
 	return "", fmt.Errorf("响应中未找到密钥信息")
 }
+
+// AuthenticateAndGetSecret 执行完整的认证流程并获取密钥
+// 包括设备授权、创建密钥，以及失败后的手动输入密钥流程
+// deviceInfo: 设备系统信息（如 "Linux", "macOS", "Windows"）
+// 返回: 密钥和错误信息
+func (receiver AuthUtils) AuthenticateAndGetSecret(deviceInfo string) (string, error) {
+	var secret string
+
+	// 尝试设备授权流程
+	token, err := receiver.DeviceAuthFlow(deviceInfo)
+	if err != nil {
+		color.Error.Println(fmt.Sprintf("设备授权失败: %s", err.Error()))
+		color.Warn.Println("")
+		color.Warn.Println("=== 手动输入密钥 ===")
+		color.Notice.Println("您可以选择手动输入密钥来继续配置")
+		color.Info.Println("1. 访问: https://1ms.run/user?menu=9")
+		color.Info.Println("2. 登录您的账号并新增一个密钥")
+		color.Info.Println("3. 复制生成的密钥并在下方输入")
+		color.Info.Println("")
+
+		useManual := axon.Confirm("是否手动输入密钥？", true)
+		if !useManual {
+			return "", fmt.Errorf("用户取消了手动输入密钥")
+		}
+
+		secret = axon.Question("请输入密钥: ", "")
+		secret = strings.TrimSpace(secret)
+		if secret == "" {
+			return "", fmt.Errorf("密钥不能为空")
+		}
+
+		color.Success.Println("密钥已输入!")
+		return secret, nil
+	}
+
+	// 设备授权成功，尝试创建密钥
+	color.Success.Println("设备授权成功!")
+	color.Notice.Println("正在创建密钥...")
+
+	secret, err = receiver.CreateDockerSecret(token, deviceInfo)
+	if err != nil {
+		color.Error.Println(fmt.Sprintf("创建密钥失败: %s", err.Error()))
+		color.Warn.Println("")
+		color.Warn.Println("=== 手动输入密钥 ===")
+		color.Notice.Println("您可以选择手动输入密钥来继续配置")
+		color.Info.Println("1. 访问: https://1ms.run/user?menu=9")
+		color.Info.Println("2. 登录您的账号并新增一个密钥")
+		color.Info.Println("3. 复制生成的密钥并在下方输入")
+		color.Info.Println("")
+
+		useManual := axon.Confirm("是否手动输入密钥？", true)
+		if !useManual {
+			return "", fmt.Errorf("用户取消了手动输入密钥")
+		}
+
+		secret = axon.Question("请输入密钥: ", "")
+		secret = strings.TrimSpace(secret)
+		if secret == "" {
+			return "", fmt.Errorf("密钥不能为空")
+		}
+
+		color.Success.Println("密钥已输入!")
+		return secret, nil
+	}
+
+	color.Success.Println("密钥创建成功!")
+	return secret, nil
+}
