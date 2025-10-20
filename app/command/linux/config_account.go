@@ -175,7 +175,7 @@ func (receiver ConfigAccount) configureRegistries(account, password string) erro
 	}
 
 	color.Comment.Println("是否将 docker.io 的账号位置配置成毫秒镜像的账号?")
-	color.Comment.Println("为什么这么做? 见: https://www.mliev.com/docs/1ms.run/docker-login/linux#%E8%BF%9B%E9%98%B6%E6%95%99%E7%A8%8B")
+	color.Comment.Println("为什么这么做? 见: https://n3.ink/TXK9")
 	color.Comment.Println("能在无前缀时候走VIP加速通道！！！")
 
 	is = axon.Confirm("强烈建议输入y", false)
