@@ -8,9 +8,9 @@ Package cmd 提供命令行接口的核心实现
 package cmd
 
 import (
-	"fmt"
 	"os"
 
+	"github.com/gookit/color"
 	"github.com/muleiwu/axon"
 	"github.com/muleiwu/axon/pkg/question"
 	"github.com/spf13/cobra"
@@ -41,6 +41,7 @@ var rootCmd = &cobra.Command{
 更多信息请访问：https://1ms.run`,
 	Run: func(cmd *cobra.Command, args []string) {
 		// 如果没有提供子命令，显示命令选择菜单
+		color.Info.Println("欢迎使用毫秒镜像配置助手，如果使用有问题请联系我们QQ群：1037364653")
 		showCommandSelectionMenu()
 	},
 }
@@ -63,7 +64,7 @@ func showCommandSelectionMenu() {
 
 	// 如果用户选择退出
 	if selected == "exit" {
-		fmt.Println("感谢使用！")
+		color.Info.Println("感谢使用！")
 		return
 	}
 
@@ -82,7 +83,7 @@ func showCommandSelectionMenu() {
 		}
 	}
 
-	fmt.Printf("命令 '%s' 未找到\n", selected)
+	color.Error.Sprintf("命令 '%s' 未找到\n", selected)
 }
 
 // Execute 执行命令行工具
@@ -109,7 +110,7 @@ func (c Cmd) Execute() {
 
 	// 执行根命令
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintf(os.Stderr, "执行命令时发生错误: %v\n", err)
+		color.Error.Sprintf("执行命令时发生错误: %v\n", err)
 		os.Exit(1)
 	}
 }
