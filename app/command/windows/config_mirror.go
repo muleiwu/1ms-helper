@@ -10,12 +10,11 @@ import (
 	"github.com/gookit/color"
 	"github.com/muleiwu/axon"
 	"github.com/spf13/cobra"
-	"mliev.com/1ms-helper/app/command/linux"
 	"mliev.com/1ms-helper/app/utils"
+	"mliev.com/1ms-helper/pkg/mirror"
 )
 
 type ConfigMirror struct {
-	linux.ConfigMirror
 }
 
 func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
@@ -58,23 +57,11 @@ func (receiver ConfigMirror) RunInternal(cmd *cobra.Command, args []string) {
 
 	mirrorURL := "https://docker.1ms.run"
 	fmt.Printf("%+v\n", registryMirrors)
-	if receiver.containsMirror(mirrorURL, registryMirrors) {
-		if registryMirrors[0].(string) == mirrorURL {
-			color.Success.Println("您已经配置过毫秒镜像")
-			receiver.reloadDocker()
-			return
-		}
 
-		is := axon.Confirm("检测到【毫秒镜像】不是兜底位置，是否指定为兜底？", true)
-		if is {
-			registryMirrors = append(receiver.removeMirror(mirrorURL, registryMirrors), mirrorURL)
-			config["registry-mirrors"] = registryMirrors
-		}
-
-	} else {
-		registryMirrors = append(registryMirrors, mirrorURL)
-		config["registry-mirrors"] = registryMirrors
-	}
+	// 使用公共方法配置镜像位置
+	pm := mirror.PositionManager{}
+	registryMirrors = pm.ConfigureMirrorPosition(mirrorURL, registryMirrors)
+	config["registry-mirrors"] = registryMirrors
 
 	err = receiver.writeConfig(config)
 	if err != nil {
@@ -159,27 +146,6 @@ func (receiver ConfigMirror) ensureDirectoryExists(filePath string) error {
 		}
 	}
 	return nil
-}
-
-// containsMirror 检查镜像是否已配置
-func (receiver ConfigMirror) containsMirror(url string, mirrors []any) bool {
-	for _, mirror := range mirrors {
-		if mirror.(string) == url {
-			return true
-		}
-	}
-	return false
-}
-
-// removeMirror 从列表中移除特定镜像
-func (receiver ConfigMirror) removeMirror(url string, mirrors []any) []any {
-	var result []any
-	for _, mirror := range mirrors {
-		if mirror != url {
-			result = append(result, mirror)
-		}
-	}
-	return result
 }
 
 // reloadDocker 重启 Docker Desktop (Windows 专用)

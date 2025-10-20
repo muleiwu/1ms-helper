@@ -14,6 +14,7 @@ import (
 	"github.com/muleiwu/axon"
 	"github.com/spf13/cobra"
 	"mliev.com/1ms-helper/app/utils"
+	"mliev.com/1ms-helper/pkg/mirror"
 )
 
 type ConfigMirror struct {
@@ -63,26 +64,15 @@ func (receiver ConfigMirror) RunInternal(cmd *cobra.Command, args []string) {
 
 	mirrorURL := "https://docker.1ms.run"
 	fmt.Printf("%+v\n", registryMirrors)
-	if receiver.containsMirror(mirrorURL, registryMirrors) {
-		if registryMirrors[0].(string) == mirrorURL {
-			color.Success.Println("您已经配置过毫秒镜像")
-			receiver.reloadDocker()
-			return
-		}
 
-		is := axon.Confirm("检测到【毫秒镜像】不是兜底位置，是否指定为兜底？", true)
-		if is {
-			registryMirrors = append(receiver.removeMirror(mirrorURL, registryMirrors), mirrorURL)
-			config["registry-mirrors"] = registryMirrors
-		}
-
-	} else {
-		registryMirrors = append(registryMirrors, mirrorURL)
-		config["registry-mirrors"] = registryMirrors
-	}
+	// 使用公共方法配置镜像位置
+	pm := mirror.PositionManager{}
+	registryMirrors = pm.ConfigureMirrorPosition(mirrorURL, registryMirrors)
+	config["registry-mirrors"] = registryMirrors
 
 	// Docker DNS 配置检查
-	receiver.checkAndFixDockerDNS(config)
+	dm := mirror.DNSManager{}
+	dm.CheckAndFixDockerDNS(config, receiver)
 
 	err = receiver.writeConfig(config)
 	if err != nil {
@@ -104,29 +94,19 @@ func (receiver ConfigMirror) Command(name string, arg ...string) []byte {
 	return out
 }
 
-// Helper functions
-func (receiver ConfigMirror) containsMirror(url string, mirrors []any) bool {
-	for _, mirror := range mirrors {
-		if mirror.(string) == url {
-			return true
-		}
-	}
-	return false
-}
-
 func (receiver ConfigMirror) reloadDocker() {
 	dockerUtils := utils.DockerUtils{}
 	dockerUtils.ReloadDocker()
 }
 
-func (receiver ConfigMirror) removeMirror(url string, mirrors []any) []any {
-	var result []any
-	for _, mirror := range mirrors {
-		if mirror != url {
-			result = append(result, mirror)
-		}
-	}
-	return result
+// ReloadDocker 实现 DockerConfigWriter 接口
+func (receiver ConfigMirror) ReloadDocker() {
+	receiver.reloadDocker()
+}
+
+// WriteConfig 实现 DockerConfigWriter 接口
+func (receiver ConfigMirror) WriteConfig(config map[string]any) error {
+	return receiver.writeConfig(config)
 }
 
 func (receiver ConfigMirror) writeConfig(config map[string]any) error {
@@ -315,222 +295,7 @@ func (receiver ConfigMirror) getDockerServiceType() string {
 	return "systemctl"
 }
 
-// checkAndFixDockerDNS 检查并修复Docker DNS配置
-func (receiver ConfigMirror) checkAndFixDockerDNS(config map[string]any) {
-	color.Notice.Println("🔍 检查Docker DNS配置...")
-
-	// 获取当前DNS配置
-	dnsServers := receiver.getCurrentDNSConfig(config)
-
-	if len(dnsServers) == 0 {
-		color.Warn.Println("⚠️  Docker未配置DNS服务器，将使用系统默认DNS")
-
-		// 测试系统DNS是否能正常解析Docker相关域名
-		if !receiver.testDNSResolution("docker.1ms.run") {
-			color.Error.Println("❌ 系统DNS无法解析Docker镜像域名")
-			receiver.suggestDNSFix(config)
-			return
-		}
-		color.Success.Println("✅ 系统DNS解析正常")
-		return
-	}
-
-	color.Info.Printf("当前DNS服务器: %v\n", dnsServers)
-
-	// 测试每个DNS服务器的连通性
-	workingDNS := []string{}
-	for _, dns := range dnsServers {
-		if receiver.testDNSServerConnectivity(dns) {
-			workingDNS = append(workingDNS, dns)
-			color.Success.Printf("✅ DNS服务器 %s 连接正常\n", dns)
-		} else {
-			color.Warn.Printf("⚠️  DNS服务器 %s 连接异常\n", dns)
-		}
-	}
-
-	if len(workingDNS) == 0 {
-		color.Error.Println("❌ 所有配置的DNS服务器都无法连接")
-		receiver.suggestDNSFix(config)
-	} else if len(workingDNS) < len(dnsServers) {
-		color.Warn.Println("⚠️  部分DNS服务器无法连接，建议优化配置")
-		receiver.suggestDNSOptimization(config, workingDNS)
-	} else {
-		// 测试DNS解析Docker相关域名
-		if !receiver.testDockerDomainResolution() {
-			color.Error.Println("❌ DNS无法解析Docker镜像域名")
-			receiver.suggestDNSFix(config)
-		} else {
-			color.Success.Println("✅ Docker DNS配置正常")
-		}
-	}
-}
-
-// getCurrentDNSConfig 获取当前Docker DNS配置
-func (receiver ConfigMirror) getCurrentDNSConfig(config map[string]any) []string {
-	dnsInterface, exists := config["dns"]
-	if !exists {
-		return []string{}
-	}
-
-	dnsArray, ok := dnsInterface.([]interface{})
-	if !ok {
-		return []string{}
-	}
-
-	dnsServers := make([]string, 0, len(dnsArray))
-	for _, dns := range dnsArray {
-		if dnsStr, ok := dns.(string); ok {
-			dnsServers = append(dnsServers, dnsStr)
-		}
-	}
-
-	return dnsServers
-}
-
 // ReadConfig 导出版本的readConfig方法，供外部包调用
 func (receiver ConfigMirror) ReadConfig() (map[string]any, error) {
 	return receiver.readConfig()
-}
-
-// WriteConfig 导出版本的writeConfig方法，供外部包调用
-func (receiver ConfigMirror) WriteConfig(config map[string]any) error {
-	return receiver.writeConfig(config)
-}
-
-// testDNSServerConnectivity 测试DNS服务器连通性
-func (receiver ConfigMirror) testDNSServerConnectivity(dnsServer string) bool {
-	// 使用nslookup或dig测试DNS服务器
-	cmd := exec.Command("timeout", "5", "nslookup", "1ms.run", dnsServer)
-	err := cmd.Run()
-	return err == nil
-}
-
-// testDNSResolution 测试域名解析
-func (receiver ConfigMirror) testDNSResolution(domain string) bool {
-	cmd := exec.Command("timeout", "5", "nslookup", domain)
-	err := cmd.Run()
-	return err == nil
-}
-
-// testDockerDomainResolution 测试Docker相关域名解析
-func (receiver ConfigMirror) testDockerDomainResolution() bool {
-	testDomains := []string{
-		"docker.1ms.run",
-		"ghcr.1ms.run",
-		"gcr.1ms.run",
-		"registry-1.docker.io",
-	}
-
-	for _, domain := range testDomains {
-		if !receiver.testDNSResolution(domain) {
-			color.Warn.Printf("⚠️  无法解析域名: %s\n", domain)
-			return false
-		}
-	}
-	return true
-}
-
-// suggestDNSFix 建议DNS修复方案
-func (receiver ConfigMirror) suggestDNSFix(config map[string]any) {
-	color.Notice.Println("\n🔧 DNS问题修复建议:")
-
-	// 推荐的DNS服务器
-	recommendedDNS := []string{
-		"223.5.5.5",       // 阿里DNS
-		"114.114.114.114", // 114DNS
-		"8.8.8.8",         // Google DNS
-		"1.1.1.1",         // Cloudflare DNS
-	}
-
-	color.Info.Println("推荐配置以下DNS服务器（按优先级排序）:")
-	for i, dns := range recommendedDNS {
-		color.Info.Printf("%d. %s\n", i+1, dns)
-	}
-
-	is := axon.Confirm("是否自动配置推荐的DNS服务器？", true)
-	if is {
-		receiver.applyDNSFix(config, recommendedDNS)
-	} else {
-		color.Notice.Println("请手动在 daemon.json 中添加以下配置:")
-		color.Notice.Println(`"dns": ["223.5.5.5", "114.114.114.114", "8.8.8.8"]`)
-	}
-}
-
-// suggestDNSOptimization 建议DNS优化
-func (receiver ConfigMirror) suggestDNSOptimization(config map[string]any, workingDNS []string) {
-	color.Notice.Println("\n🔧 DNS配置优化建议:")
-	color.Info.Printf("检测到以下DNS服务器工作正常: %v\n", workingDNS)
-
-	is := axon.Confirm("是否移除无法连接的DNS服务器，只保留工作正常的？", true)
-	if is {
-		receiver.optimizeDNSConfig(config, workingDNS)
-	}
-}
-
-// applyDNSFix 应用DNS修复
-func (receiver ConfigMirror) applyDNSFix(config map[string]any, recommendedDNS []string) {
-	// 测试推荐的DNS服务器，选择可用的
-	workingDNS := []string{}
-
-	color.Notice.Println("测试推荐的DNS服务器...")
-	for _, dns := range recommendedDNS {
-		if receiver.testDNSServerConnectivity(dns) {
-			workingDNS = append(workingDNS, dns)
-			color.Success.Printf("✅ %s 可用\n", dns)
-
-			// 最多保留3个DNS服务器
-			if len(workingDNS) >= 3 {
-				break
-			}
-		} else {
-			color.Warn.Printf("⚠️  %s 不可用\n", dns)
-		}
-	}
-
-	if len(workingDNS) > 0 {
-		// 转换为interface{}切片
-		dnsInterface := make([]interface{}, len(workingDNS))
-		for i, dns := range workingDNS {
-			dnsInterface[i] = dns
-		}
-
-		config["dns"] = dnsInterface
-		color.Success.Printf("✅ 已配置DNS服务器: %v\n", workingDNS)
-
-		// 写入配置文件
-		if err := receiver.writeConfig(config); err != nil {
-			color.Error.Printf("❌ 写入配置失败: %v\n", err)
-		} else {
-			color.Success.Println("✅ DNS配置已保存到Docker配置文件")
-			// DNS配置完成后使用专用重启方法
-			dockerUtils := utils.DockerUtils{}
-			dockerUtils.ReloadDockerAfterDNSConfig()
-		}
-	} else {
-		color.Error.Println("❌ 所有推荐的DNS服务器都不可用，请检查网络连接")
-	}
-}
-
-// optimizeDNSConfig 优化DNS配置
-func (receiver ConfigMirror) optimizeDNSConfig(config map[string]any, workingDNS []string) {
-	if len(workingDNS) > 0 {
-		// 转换为interface{}切片
-		dnsInterface := make([]interface{}, len(workingDNS))
-		for i, dns := range workingDNS {
-			dnsInterface[i] = dns
-		}
-
-		config["dns"] = dnsInterface
-		color.Success.Printf("✅ 已优化DNS配置，保留: %v\n", workingDNS)
-
-		// 写入配置文件
-		if err := receiver.writeConfig(config); err != nil {
-			color.Error.Printf("❌ 写入配置失败: %v\n", err)
-		} else {
-			color.Success.Println("✅ 优化后的DNS配置已保存")
-			// DNS配置完成后使用专用重启方法
-			dockerUtils := utils.DockerUtils{}
-			dockerUtils.ReloadDockerAfterDNSConfig()
-		}
-	}
 }
