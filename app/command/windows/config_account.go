@@ -33,8 +33,10 @@ func (receiver ConfigAccount) RunInternal(cmd *cobra.Command, args []string) {
 
 	var secret string
 
-	// 使用父类的设备授权流程
-	token, err := receiver.ConfigAccount.DeviceAuthFlow()
+	// 使用 AuthUtils 执行设备授权流程
+	authUtils := utils.AuthUtils{}
+	deviceInfo := receiver.getDeviceInfo()
+	token, err := authUtils.DeviceAuthFlow(deviceInfo)
 	if err != nil {
 		color.Error.Println(fmt.Sprintf("设备授权失败: %s", err.Error()))
 		color.Warn.Println("")
@@ -62,8 +64,8 @@ func (receiver ConfigAccount) RunInternal(cmd *cobra.Command, args []string) {
 		color.Success.Println("设备授权成功!")
 		color.Notice.Println("正在创建密钥...")
 
-		// 创建 Docker 密钥
-		secret, err = receiver.ConfigAccount.CreateDockerSecret(token)
+		// 使用 AuthUtils 创建 Docker 密钥
+		secret, err = authUtils.CreateDockerSecret(token, deviceInfo)
 		if err != nil {
 			color.Error.Println(fmt.Sprintf("创建密钥失败: %s", err.Error()))
 			color.Warn.Println("")
