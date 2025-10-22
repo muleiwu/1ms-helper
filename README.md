@@ -35,12 +35,27 @@
 
 ### 方式一：一键安装（推荐）
 
+**Linux/macOS:**
 ```bash
-# Linux/macOS
 curl -sSL https://static.1ms.run/1ms-helper/install.sh | bash
 
 # 或者使用 wget
 wget -qO- https://static.1ms.run/1ms-helper/install.sh | bash
+```
+
+**Windows PowerShell:**
+```powershell
+# 以管理员身份运行 PowerShell
+irm https://static.1ms.run/1ms-helper/install.ps1 | iex
+
+# 或者下载后执行
+Invoke-WebRequest -Uri https://static.1ms.run/1ms-helper/install.ps1 -OutFile install.ps1
+.\install.ps1
+```
+
+**Windows Git Bash:**
+```bash
+curl -sSL https://static.1ms.run/1ms-helper/install.sh | bash
 ```
 
 ### 方式二：手动安装
