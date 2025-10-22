@@ -88,9 +88,9 @@ func (receiver DockerUtils) CheckDockerStatus() error {
 	cmd := exec.CommandContext(ctx, "docker", "info")
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
-			return fmt.Errorf("Docker命令执行超时，请检查Docker服务是否正常运行")
+			return fmt.Errorf("docker命令执行超时，请检查Docker服务是否正常运行")
 		}
-		return fmt.Errorf("Docker daemon未运行，请启动Docker服务")
+		return fmt.Errorf("docker daemon未运行，请启动Docker服务")
 	}
 
 	return nil
@@ -439,19 +439,34 @@ func (receiver DockerUtils) restartDockerDesktopMacOS() error {
 func (receiver DockerUtils) restartDockerDesktopWindows() error {
 	color.Notice.Println("执行: 关闭 Docker Desktop...")
 
-	// 1. 关闭 Docker Desktop
+	// 1. 关闭 Docker Desktop 进程
 	cmd := exec.Command("taskkill", "/F", "/IM", "Docker Desktop.exe")
 	if err := cmd.Run(); err != nil {
 		// 忽略关闭错误，因为 Docker Desktop 可能已经关闭
 		color.Warn.Printf("⚠️  关闭命令执行异常（可能 Docker Desktop 已关闭）: %v\n", err)
 	}
 
-	// 2. 等待 3 秒确保完全退出
-	color.Notice.Println("等待 Docker Desktop 完全退出...")
-	time.Sleep(3 * time.Second)
+	// 2. 停止 Docker 服务（确保配置更改能够生效）
+	color.Notice.Println("停止 Docker 服务...")
+	cmd = exec.Command("powershell", "-Command", "Stop-Service -Name 'com.docker.service' -Force -ErrorAction SilentlyContinue")
+	if err := cmd.Run(); err != nil {
+		color.Warn.Printf("⚠️  停止服务命令执行异常: %v\n", err)
+	}
 
-	// 3. 尝试找到并启动 Docker Desktop
-	color.Notice.Println("执行: 启动 Docker Desktop...")
+	// 3. 等待服务完全停止
+	color.Notice.Println("等待 Docker 服务完全停止...")
+	time.Sleep(5 * time.Second)
+
+	// 4. 启动 Docker 服务
+	color.Notice.Println("启动 Docker 服务...")
+	cmd = exec.Command("powershell", "-Command", "Start-Service -Name 'com.docker.service'")
+	if err := cmd.Run(); err != nil {
+		color.Warn.Printf("⚠️  服务启动失败: %v\n", err)
+		color.Notice.Println("将继续尝试启动 Docker Desktop UI...")
+	}
+
+	// 5. 尝试找到并启动 Docker Desktop UI
+	color.Notice.Println("启动 Docker Desktop...")
 
 	// 尝试常见的安装路径
 	paths := []string{
@@ -493,8 +508,11 @@ func (receiver DockerUtils) showDockerDesktopRestartInstructions() {
 		color.Info.Println("2. 选择 'Quit Docker Desktop'")
 		color.Info.Println("3. 从开始菜单重新打开 Docker Desktop")
 		color.Info.Println("")
-		color.Info.Println("或在命令提示符执行：")
-		color.Comment.Println("taskkill /F /IM \"Docker Desktop.exe\" && start \"\" \"C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe\"")
+		color.Info.Println("或在 PowerShell 中执行：")
+		color.Comment.Println("taskkill /F /IM \"Docker Desktop.exe\"")
+		color.Comment.Println("Stop-Service -Name 'com.docker.service' -Force")
+		color.Comment.Println("Start-Service -Name 'com.docker.service'")
+		color.Comment.Println("Start-Process \"$env:ProgramFiles\\Docker\\Docker\\Docker Desktop.exe\"")
 	}
 }
 
