@@ -261,7 +261,40 @@ func (receiver DNSCheck) applyDNSFix(checker ConfigMirror, config map[string]any
 			dockerUtils.ReloadDockerAfterDNSConfig()
 		}
 	} else {
-		color.Error.Println("❌ 所有推荐的DNS服务器都不可用，请检查网络连接")
+		color.Warn.Println("⚠️  所有推荐的DNS服务器连接测试都失败")
+		color.Notice.Println("\n💡 提示:")
+		color.Info.Println("在某些环境中（如WSL、特殊网络环境），DNS连接测试可能会误报失败，")
+		color.Info.Println("但实际DNS解析功能是正常的。")
+
+		is := axon.Confirm("是否跳过DNS配置，使用当前网络配置？", true)
+		if is {
+			color.Notice.Println("已跳过DNS配置，将使用系统默认DNS")
+			return
+		}
+
+		is = axon.Confirm("是否仍然强制配置推荐的DNS服务器（即使测试失败）？", false)
+		if is {
+			// 强制配置所有推荐的DNS
+			dnsInterface := make([]interface{}, len(recommendedDNS))
+			for i, dns := range recommendedDNS {
+				dnsInterface[i] = dns
+			}
+
+			config["dns"] = dnsInterface
+			color.Success.Printf("✅ 已强制配置DNS服务器: %v\n", recommendedDNS)
+
+			// 写入配置文件
+			if err := checker.WriteConfig(config); err != nil {
+				color.Error.Printf("❌ 写入配置失败: %v\n", err)
+			} else {
+				color.Success.Println("✅ DNS配置已保存到Docker配置文件")
+				color.Notice.Println("如果Docker使用出现问题，可以运行 dns:check 命令重新检查")
+				// 使用专用的DNS配置后重启方法
+				dockerUtils.ReloadDockerAfterDNSConfig()
+			}
+		} else {
+			color.Notice.Println("已取消DNS配置")
+		}
 	}
 }
 
