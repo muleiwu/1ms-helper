@@ -28,6 +28,9 @@ var Config []interfaces.ICommand = []interfaces.ICommand{
 	// Containerd配置命令
 	command.ConfigContainerd{}, // config:containerd
 
+	// K3s配置命令
+	command.ConfigK3s{}, // config:k3s
+
 	// 其他工具命令
 	command.Check{},
 	command.DNSCheck{},

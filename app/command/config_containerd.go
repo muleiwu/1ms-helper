@@ -16,7 +16,7 @@ func (receiver ConfigContainerd) GetUse() string {
 }
 
 func (receiver ConfigContainerd) GetShort() string {
-	return "配置Containerd镜像加速"
+	return "配置Containerd镜像加速（Beta）"
 }
 
 func (receiver ConfigContainerd) GetLong() string {
