@@ -27,7 +27,7 @@ func (receiver ConfigK3s) GetLong() string {
 • 配置免费镜像加速（docker.io, ghcr.io）
 • 配置付费镜像加速（gcr.io, k8s.gcr.io, nvcr.io等）
 • 自动添加认证信息（付费镜像需要）
-• 支持配置热加载，无需重启服务
+• 配置完成后自动重启服务
 
 配置文件路径：/etc/rancher/k3s/registries.yaml
 

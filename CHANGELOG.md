@@ -8,6 +8,14 @@
 ## [未发布]
 
 ### 新增
+- **K3s 支持** - 新增 `config:k3s` 命令，支持 K3s 镜像加速一键配置
+  - 自动检测节点类型（主节点/从节点）
+  - 交互式选择免费/付费镜像仓库
+  - 配置完成后自动重启服务
+  - 配置文件：`/etc/rancher/k3s/registries.yaml`
+- K3s 配置文档（K3S_CONFIGURATION.md）
+- K3s 配置示例文件（examples/k3s-registries-example.yaml）
+- K3s 工具类（app/utils/k3s_utils.go）
 - 项目代码结构优化和重构
 - 完善的README.md文档
 - MIT许可证文件
@@ -16,6 +24,7 @@
 - 代码注释和文档完善
 
 ### 改进
+- 更新 README 文档，添加 K3s 和 Containerd 使用说明
 - 优化命令行界面和用户体验
 - 改进错误处理和日志输出
 - 统一代码风格和格式

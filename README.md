@@ -1,13 +1,13 @@
 # 1ms-helper
 
-> 毫秒镜像（1ms.run）助手工具 - 一键配置Docker镜像加速
+> 毫秒镜像（1ms.run）助手工具 - 一键配置容器镜像加速
 
 [![Go Version](https://img.shields.io/badge/Go-1.23.4+-00ADD8?style=flat-square&logo=go)](https://golang.org/)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows%20%7C%20Synology-lightgrey?style=flat-square)](https://cnb.cool/mliev/1ms.run/1ms-helper)
 
 ## 📋 项目简介
 
-1ms-helper 是一个专为 [毫秒镜像（1ms.run）](https://1ms.run) 设计的命令行助手工具，旨在帮助开发者快速配置Docker镜像加速服务。支持一键配置多个主流Docker镜像仓库的加速地址和认证信息。
+1ms-helper 是一个专为 [毫秒镜像（1ms.run）](https://1ms.run) 设计的命令行助手工具，旨在帮助开发者快速配置容器镜像加速服务。支持 Docker、Containerd、K3s 等多种容器运行时的一键配置。
 
 ## ✨ 功能特性
 
@@ -15,6 +15,7 @@
 - 🔐 **账号管理** - 安全管理毫秒镜像账号和认证信息
 - 🌐 **多仓库支持** - 支持 Docker Hub、GitHub Container Registry、Google Container Registry 等多个镜像仓库
 - 🖥️ **跨平台兼容** - 支持 Linux、macOS、Windows 和群晖 NAS 系统
+- 🐋 **多运行时支持** - 支持 Docker、Containerd、K3s 容器运行时
 - ⚡ **智能检测** - 自动检测系统环境并应用最适合的配置
 - 🛡️ **连接测试** - 提供连接状态检查和问题诊断功能
 
@@ -98,44 +99,71 @@ go build -o 1ms-helper main.go
 # 检查毫秒镜像连接状态
 1ms-helper check
 
-# 配置毫秒镜像账号
-1ms-helper config:account
+# Docker 相关命令
+1ms-helper config:docker         # 一键配置 Docker（推荐）
+1ms-helper config:docker:account # 配置 Docker 账号
+1ms-helper config:docker:mirror  # 配置 Docker 镜像加速
+1ms-helper remove:docker:account # 移除 Docker 账号
+1ms-helper remove:docker:mirror  # 移除 Docker 镜像配置
 
-# 配置镜像加速
-1ms-helper config:mirror
+# Containerd 相关命令
+1ms-helper config:containerd     # 配置 Containerd 镜像加速
 
-# 一键配置（推荐）
-1ms-helper config
+# K3s 相关命令
+1ms-helper config:k3s           # 配置 K3s 镜像加速
 
-# 移除镜像配置
-1ms-helper remove:mirror
+# DNS 检查
+1ms-helper dns:check            # 检查和修复 Docker DNS 配置
 ```
 
 ### 详细使用步骤
 
-#### 1. 检查连接状态
+#### Docker 用户
+
+1. **检查连接状态**
 ```bash
 1ms-helper check
 ```
 检查与毫秒镜像的网络连接状态和配置是否正确。
 
-#### 2. 配置账号信息
+2. **一键配置（推荐）**
 ```bash
-1ms-helper config:account
+1ms-helper config:docker
 ```
-按提示输入您在 [毫秒镜像](https://1ms.run) 注册的账号和密码。
+依次执行镜像配置和账号配置，适合首次使用的用户。
 
-#### 3. 配置镜像加速
+3. **单独配置账号**
 ```bash
-1ms-helper config:mirror
+1ms-helper config:docker:account
+```
+按提示输入您在 [毫秒镜像](https://1ms.run) 注册的账号进行设备认证。
+
+4. **单独配置镜像**
+```bash
+1ms-helper config:docker:mirror
 ```
 根据您的系统环境自动配置 Docker daemon 的镜像加速设置。
 
-#### 4. 一键配置（推荐新用户）
+#### Containerd 用户
+
 ```bash
-1ms-helper config
+sudo 1ms-helper config:containerd
 ```
-依次执行镜像配置和账号配置，适合首次使用的用户。
+- 自动检测 Containerd 版本（< 1.5 或 >= 1.5）
+- 交互式选择免费/付费镜像仓库
+- 新版本（>= 1.5）支持配置热加载，无需重启
+
+#### K3s 用户
+
+```bash
+sudo 1ms-helper config:k3s
+```
+- 自动检测节点类型（主节点/从节点）
+- 交互式选择免费/付费镜像仓库
+- 配置文件：`/etc/rancher/k3s/registries.yaml`
+- 配置完成后自动重启服务
+
+详细说明请参考：[K3S_CONFIGURATION.md](./K3S_CONFIGURATION.md)
 
 ## 📁 项目结构
 

@@ -129,8 +129,21 @@ func (receiver ConfigK3s) RunInternal(cmd *cobra.Command, args []string) {
 	}
 
 	color.Success.Println("\n✅ 配置完成！")
-	color.Info.Println("\n提示: K3s 会自动加载配置文件，无需重启服务")
-	color.Comment.Println("配置将在几秒钟内生效")
+
+	// 重启K3s服务使配置生效
+	color.Info.Println("\n正在重启 K3s 服务使配置生效...")
+	if err := k3sUtils.RestartK3s(nodeType); err != nil {
+		color.Error.Printf("重启服务失败: %v\n", err)
+		color.Warn.Println("\n请手动重启 K3s 服务：")
+		if nodeType == utils.K3sNodeTypeServer {
+			color.Comment.Println("  sudo systemctl restart k3s")
+		} else {
+			color.Comment.Println("  sudo systemctl restart k3s-agent")
+		}
+		return
+	}
+
+	color.Success.Println("K3s 服务重启成功！")
 
 	// 提供测试建议
 	color.Info.Println("\n验证配置：")
