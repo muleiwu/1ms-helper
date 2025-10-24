@@ -16,7 +16,7 @@ func (receiver ConfigK3s) GetUse() string {
 }
 
 func (receiver ConfigK3s) GetShort() string {
-	return "配置K3s镜像加速"
+	return "配置K3s镜像加速（Beta）"
 }
 
 func (receiver ConfigK3s) GetLong() string {
