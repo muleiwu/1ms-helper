@@ -81,7 +81,7 @@ func (receiver ConfigAccount) configureRegistries(account, password string) erro
 	color.Comment.Println("为什么这么做? 见: https://n3.ink/TXK9")
 	color.Comment.Println("能在无前缀时候走VIP加速通道！！！")
 
-	is = axon.Confirm("强烈建议输入y", false)
+	is = axon.Confirm("强烈建议输入y", !is)
 	if is {
 		config = receiver.addAccountConfig(account, password, "https://index.docker.io/v1/", config)
 	}
