@@ -405,76 +405,227 @@ func (receiver DockerUtils) RestartDockerDesktop() {
 
 	if err != nil {
 		color.Error.Printf("❌ 重启 Docker Desktop 失败: %v\n", err)
+		color.Warn.Println("\n由于自动重启失败，请按以下步骤手动重启：")
 		receiver.showDockerDesktopRestartInstructions()
 		return
 	}
 
-	color.Success.Println("✅ Docker Desktop 重启命令已执行")
-	color.Notice.Println("等待 Docker Desktop 启动...")
+	color.Success.Println("✅ Docker Desktop 重启成功")
+	color.Notice.Println("等待 Docker 服务完全就绪...")
 
-	// 等待 Docker 服务就绪
+	// 等待 Docker daemon 完全就绪
 	receiver.waitForDockerReady()
 }
 
-// restartDockerDesktopMacOS 重启 macOS 上的 Docker Desktop
-func (receiver DockerUtils) restartDockerDesktopMacOS() error {
-	color.Notice.Println("执行: 退出 Docker Desktop...")
+// checkDockerDesktopRunning 检查 Docker Desktop 是否在运行
+func (receiver DockerUtils) checkDockerDesktopRunning() bool {
+	// 使用 pgrep 检查 Docker 进程
+	// 检查多个可能的进程名称
+	processes := []string{"Docker", "com.docker.backend", "com.docker.hyperkit"}
 
-	// 1. 退出 Docker Desktop
-	cmd := exec.Command("osascript", "-e", "quit app \"Docker\"")
-	if err := cmd.Run(); err != nil {
-		// 忽略退出错误，因为 Docker 可能已经关闭
-		color.Warn.Printf("⚠️  退出命令执行异常（可能 Docker 已关闭）: %v\n", err)
+	for _, proc := range processes {
+		cmd := exec.Command("pgrep", "-f", proc)
+		if err := cmd.Run(); err == nil {
+			return true
+		}
 	}
 
-	// 2. 等待 3 秒确保完全退出
-	color.Notice.Println("等待 Docker Desktop 完全退出...")
-	time.Sleep(3 * time.Second)
+	return false
+}
 
-	// 3. 重新启动 Docker Desktop
-	color.Notice.Println("执行: 启动 Docker Desktop...")
-	cmd = exec.Command("open", "-a", "Docker")
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("启动 Docker Desktop 失败: %v", err)
+// waitForDockerDesktopExit 等待 Docker Desktop 进程完全退出
+func (receiver DockerUtils) waitForDockerDesktopExit(maxWaitSeconds int) error {
+	for i := 0; i < maxWaitSeconds; i++ {
+		if !receiver.checkDockerDesktopRunning() {
+			color.Success.Println("✅ Docker Desktop 已完全退出")
+			return nil
+		}
+
+		time.Sleep(1 * time.Second)
+
+		// 每 5 秒输出进度提示
+		if i%5 == 4 {
+			color.Notice.Printf("等待 Docker Desktop 退出... (%d/%d秒)\n", i+1, maxWaitSeconds)
+		}
+	}
+
+	return fmt.Errorf("等待 Docker Desktop 退出超时（%d秒）", maxWaitSeconds)
+}
+
+// killDockerDesktopProcessesMacOS 强制终止 macOS 上的 Docker 相关进程
+func (receiver DockerUtils) killDockerDesktopProcessesMacOS() error {
+	// Docker Desktop 相关的进程
+	processes := []string{
+		"Docker",
+		"com.docker.backend",
+		"com.docker.hyperkit",
+		"com.docker.vpnkit",
+		"docker",
+		"dockerd",
+	}
+
+	color.Notice.Println("正在强制终止 Docker 相关进程...")
+
+	hasError := false
+	for _, proc := range processes {
+		cmd := exec.Command("pkill", "-9", "-f", proc)
+		if err := cmd.Run(); err != nil {
+			// 进程可能不存在，这不是严重错误
+			color.Debug.Printf("终止 %s: %v (可能未运行)\n", proc, err)
+		} else {
+			color.Info.Printf("已终止: %s\n", proc)
+		}
+	}
+
+	// 给系统一点时间清理进程
+	time.Sleep(2 * time.Second)
+
+	// 验证进程是否都已退出
+	if receiver.checkDockerDesktopRunning() {
+		hasError = true
+		color.Warn.Println("⚠️  部分 Docker 进程可能仍在运行")
+	}
+
+	if hasError {
+		return fmt.Errorf("强制终止进程后仍有进程运行")
 	}
 
 	return nil
 }
 
-// restartDockerDesktopWindows 重启 Windows 上的 Docker Desktop
-func (receiver DockerUtils) restartDockerDesktopWindows() error {
-	color.Notice.Println("执行: 关闭 Docker Desktop...")
-
-	// 1. 关闭 Docker Desktop 进程
-	cmd := exec.Command("taskkill", "/F", "/IM", "Docker Desktop.exe")
-	if err := cmd.Run(); err != nil {
-		// 忽略关闭错误，因为 Docker Desktop 可能已经关闭
-		color.Warn.Printf("⚠️  关闭命令执行异常（可能 Docker Desktop 已关闭）: %v\n", err)
+// restartDockerDesktopMacOS 重启 macOS 上的 Docker Desktop
+func (receiver DockerUtils) restartDockerDesktopMacOS() error {
+	// 步骤 1: 检查 Docker Desktop 是否运行
+	isRunning := receiver.checkDockerDesktopRunning()
+	if isRunning {
+		color.Notice.Println("检测到 Docker Desktop 正在运行")
+	} else {
+		color.Notice.Println("Docker Desktop 当前未运行")
 	}
 
-	// 2. 停止 Docker 服务（确保配置更改能够生效）
-	color.Notice.Println("停止 Docker 服务...")
-	cmd = exec.Command("powershell", "-Command", "Stop-Service -Name 'com.docker.service' -Force -ErrorAction SilentlyContinue")
-	if err := cmd.Run(); err != nil {
-		color.Warn.Printf("⚠️  停止服务命令执行异常: %v\n", err)
+	// 步骤 2: 执行优雅退出
+	if isRunning {
+		color.Notice.Println("执行: 优雅退出 Docker Desktop...")
+		cmd := exec.Command("osascript", "-e", "quit app \"Docker\"")
+		if err := cmd.Run(); err != nil {
+			color.Warn.Printf("⚠️  优雅退出失败: %v\n", err)
+			color.Notice.Println("将尝试强制终止进程...")
+		}
+
+		// 步骤 3: 等待进程完全退出（最多 15 秒）
+		color.Notice.Println("等待 Docker Desktop 完全退出...")
+		if err := receiver.waitForDockerDesktopExit(15); err != nil {
+			color.Warn.Printf("⚠️  %v\n", err)
+
+			// 步骤 4: 如果未退出，强制终止进程
+			color.Notice.Println("尝试强制终止 Docker 进程...")
+			if err := receiver.killDockerDesktopProcessesMacOS(); err != nil {
+				return fmt.Errorf("强制终止 Docker 进程失败: %v", err)
+			}
+		}
 	}
 
-	// 3. 等待服务完全停止
-	color.Notice.Println("等待 Docker 服务完全停止...")
-	time.Sleep(5 * time.Second)
-
-	// 4. 启动 Docker 服务
-	color.Notice.Println("启动 Docker 服务...")
-	cmd = exec.Command("powershell", "-Command", "Start-Service -Name 'com.docker.service'")
-	if err := cmd.Run(); err != nil {
-		color.Warn.Printf("⚠️  服务启动失败: %v\n", err)
-		color.Notice.Println("将继续尝试启动 Docker Desktop UI...")
+	// 步骤 5: 确认所有进程已退出
+	if receiver.checkDockerDesktopRunning() {
+		return fmt.Errorf("Docker Desktop 进程仍在运行，无法重启")
 	}
 
-	// 5. 尝试找到并启动 Docker Desktop UI
-	color.Notice.Println("启动 Docker Desktop...")
+	// 等待额外 1 秒，确保系统资源释放
+	time.Sleep(1 * time.Second)
 
-	// 尝试常见的安装路径
+	// 步骤 6: 启动 Docker Desktop
+	color.Notice.Println("执行: 启动 Docker Desktop...")
+	cmd := exec.Command("open", "-a", "Docker")
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("启动 Docker Desktop 失败: %v", err)
+	}
+
+	// 步骤 7: 验证启动命令执行成功
+	color.Success.Println("✅ Docker Desktop 启动命令已执行")
+
+	return nil
+}
+
+// checkWindowsServiceStatus 检查 Windows Docker 服务状态
+// 返回: "Running", "Stopped", "NotFound" 或错误
+func (receiver DockerUtils) checkWindowsServiceStatus() (string, error) {
+	cmd := exec.Command("powershell", "-Command",
+		"Get-Service -Name 'com.docker.service' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Status")
+	output, err := cmd.Output()
+	if err != nil {
+		return "NotFound", fmt.Errorf("无法查询服务状态: %v", err)
+	}
+	status := strings.TrimSpace(string(output))
+	if status == "" {
+		return "NotFound", nil
+	}
+	return status, nil
+}
+
+// waitForServiceStop 等待服务完全停止
+func (receiver DockerUtils) waitForServiceStop(maxWaitSeconds int) error {
+	for i := 0; i < maxWaitSeconds; i++ {
+		status, err := receiver.checkWindowsServiceStatus()
+		if err != nil {
+			return err
+		}
+		if status == "Stopped" || status == "NotFound" {
+			color.Success.Println("✅ Docker 服务已停止")
+			return nil
+		}
+		time.Sleep(1 * time.Second)
+		if i%5 == 4 {
+			color.Notice.Printf("等待服务停止... (%d/%d秒)\n", i+1, maxWaitSeconds)
+		}
+	}
+	return fmt.Errorf("等待服务停止超时（%d秒）", maxWaitSeconds)
+}
+
+// waitForServiceStart 等待服务完全启动
+func (receiver DockerUtils) waitForServiceStart(maxWaitSeconds int) error {
+	for i := 0; i < maxWaitSeconds; i++ {
+		status, err := receiver.checkWindowsServiceStatus()
+		if err == nil && status == "Running" {
+			color.Success.Println("✅ Docker 服务已启动")
+			return nil
+		}
+		time.Sleep(1 * time.Second)
+		if i%5 == 4 {
+			color.Notice.Printf("等待服务启动... (%d/%d秒)\n", i+1, maxWaitSeconds)
+		}
+	}
+	return fmt.Errorf("等待服务启动超时（%d秒）", maxWaitSeconds)
+}
+
+// killDockerProcesses 终止所有 Docker 相关进程
+func (receiver DockerUtils) killDockerProcesses() error {
+	// Docker Desktop 相关的所有进程
+	processes := []string{
+		"Docker Desktop.exe",
+		"com.docker.backend.exe",
+		"com.docker.proxy.exe",
+		"dockerd.exe",
+	}
+
+	color.Notice.Println("正在关闭 Docker 相关进程...")
+
+	for _, proc := range processes {
+		cmd := exec.Command("taskkill", "/F", "/IM", proc)
+		if err := cmd.Run(); err != nil {
+			// 进程可能不存在，这不是严重错误
+			color.Debug.Printf("关闭 %s: %v (可能未运行)\n", proc, err)
+		} else {
+			color.Info.Printf("已关闭: %s\n", proc)
+		}
+	}
+
+	// 给系统一点时间清理进程
+	time.Sleep(2 * time.Second)
+	return nil
+}
+
+// findDockerDesktopPath 查找 Docker Desktop 可执行文件路径
+func (receiver DockerUtils) findDockerDesktopPath() (string, error) {
 	paths := []string{
 		"C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe",
 		os.Getenv("ProgramFiles") + "\\Docker\\Docker\\Docker Desktop.exe",
@@ -483,16 +634,71 @@ func (receiver DockerUtils) restartDockerDesktopWindows() error {
 
 	for _, path := range paths {
 		if _, err := os.Stat(path); err == nil {
-			color.Notice.Printf("找到 Docker Desktop: %s\n", path)
-			cmd := exec.Command(path)
-			if err := cmd.Start(); err != nil {
-				return fmt.Errorf("启动 Docker Desktop 失败: %v", err)
-			}
-			return nil
+			color.Info.Printf("找到 Docker Desktop: %s\n", path)
+			return path, nil
 		}
 	}
 
-	return fmt.Errorf("未找到 Docker Desktop 安装路径")
+	return "", fmt.Errorf("未找到 Docker Desktop 安装路径\n请确保 Docker Desktop 已正确安装，或手动启动 Docker Desktop")
+}
+
+// restartDockerDesktopWindows 重启 Windows 上的 Docker Desktop
+func (receiver DockerUtils) restartDockerDesktopWindows() error {
+	color.Notice.Println("执行: 关闭 Docker Desktop...")
+
+	// 步骤 1: 终止所有 Docker 进程
+	if err := receiver.killDockerProcesses(); err != nil {
+		return fmt.Errorf("关闭 Docker 进程失败: %v", err)
+	}
+
+	// 步骤 2: 停止 Docker 服务
+	color.Notice.Println("停止 Docker 服务...")
+	cmd := exec.Command("powershell", "-Command",
+		"Stop-Service -Name 'com.docker.service' -Force -ErrorAction Stop")
+	if err := cmd.Run(); err != nil {
+		// 检查服务是否已经停止
+		status, _ := receiver.checkWindowsServiceStatus()
+		if status != "Stopped" && status != "NotFound" {
+			return fmt.Errorf("停止 Docker 服务失败: %v", err)
+		}
+		color.Info.Println("Docker 服务已经处于停止状态")
+	}
+
+	// 步骤 3: 等待服务完全停止
+	color.Notice.Println("等待 Docker 服务完全停止...")
+	if err := receiver.waitForServiceStop(15); err != nil {
+		return fmt.Errorf("服务停止验证失败: %v", err)
+	}
+
+	// 步骤 4: 启动 Docker 服务
+	color.Notice.Println("启动 Docker 服务...")
+	cmd = exec.Command("powershell", "-Command",
+		"Start-Service -Name 'com.docker.service' -ErrorAction Stop")
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("启动 Docker 服务失败: %v\n请尝试手动启动服务或重启 Docker Desktop", err)
+	}
+
+	// 步骤 5: 等待服务完全启动
+	color.Notice.Println("等待 Docker 服务完全启动...")
+	if err := receiver.waitForServiceStart(20); err != nil {
+		return fmt.Errorf("服务启动验证失败: %v", err)
+	}
+
+	// 步骤 6: 启动 Docker Desktop UI
+	color.Notice.Println("启动 Docker Desktop UI...")
+
+	dockerPath, err := receiver.findDockerDesktopPath()
+	if err != nil {
+		return err
+	}
+
+	cmd = exec.Command(dockerPath)
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("启动 Docker Desktop UI 失败: %v\n服务已启动，但 UI 启动失败，您可以手动启动 Docker Desktop", err)
+	}
+
+	color.Success.Println("✅ Docker Desktop 重启命令执行完成")
+	return nil
 }
 
 // showDockerDesktopRestartInstructions 显示手动重启 Docker Desktop 的说明

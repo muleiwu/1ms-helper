@@ -49,6 +49,21 @@ var rootCmd = &cobra.Command{
 	},
 }
 
+// showDisclaimer 显示免责声明并要求用户确认
+// 返回 true 表示用户接受，false 表示用户拒绝
+func showDisclaimer() bool {
+	color.Warn.Println("\n==============================================")
+	color.Warn.Println("              免责声明")
+	color.Warn.Println("==============================================")
+	color.Comment.Println("本工具按原样提供，使用者需自行承担风险。")
+	color.Comment.Println("开发者不对因使用本工具而产生的任何直接或间接损失负责。")
+	color.Warn.Println("==============================================\n")
+
+	// 使用 axon 库的确认对话框，默认值为 false，要求用户主动确认
+	confirmed := axon.Confirm("是否同意以上免责声明并继续使用？", false)
+	return confirmed
+}
+
 // showCommandSelectionMenu 显示命令选择菜单
 func showCommandSelectionMenu() {
 
@@ -92,6 +107,15 @@ func showCommandSelectionMenu() {
 // Execute 执行命令行工具
 // 动态加载配置中的所有命令并执行
 func (c Cmd) Execute() {
+	// 显示免责声明并要求用户确认
+	if !showDisclaimer() {
+		color.Info.Println("\n您已拒绝免责声明。")
+		color.Notice.Println("\n📖 如果您需要手动配置，可以参考我们的文档中心：")
+		color.Cyan.Println("   https://n3.ink/1ms-doc")
+		color.Comment.Println("\n文档中心包含详细的配置步骤和常见问题解答。")
+		color.Info.Println("\n感谢您的关注，再见！")
+		os.Exit(0)
+	}
 
 	// 禁用默认的 help 命令
 	rootCmd.SetHelpCommand(&cobra.Command{
