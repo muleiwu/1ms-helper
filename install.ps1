@@ -144,12 +144,12 @@ function Install-1msHelper {
         
         # Wait for user input before exit to prevent window from closing
         Write-Output ""
-        Write-ColorOutput Green "[i] 按任意键退出..."
+        Write-ColorOutput Green "[i] Press any key to exit..."
         try {
             $null = $host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
         } catch {
             # Fallback if ReadKey is not available
-            Read-Host "按回车键退出"
+            Read-Host "Press the Enter key to exit"
         }
         
         # Cleanup temporary files (optional)
