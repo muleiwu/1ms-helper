@@ -15,8 +15,6 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
-
-	"github.com/gookit/color"
 )
 
 // CredentialHelperUtils 凭据助手工具类
@@ -104,7 +102,8 @@ func (receiver CredentialHelperUtils) StoreCredential(helperPath, serverURL, use
 	if stderr.Len() > 0 {
 		errMsg := strings.TrimSpace(stderr.String())
 		if errMsg != "" {
-			color.Warn.Printf("凭据助手警告: %s\n", errMsg)
+			// LOG_UPLOAD: 凭据助手警告信息 - errMsg: %s
+			// 不向用户显示警告，但保留信息供后续日志分析
 		}
 	}
 

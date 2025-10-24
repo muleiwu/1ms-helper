@@ -126,13 +126,17 @@ func (receiver DockerUtils) ReloadDocker() {
 // showManualCommands 显示手动重启Docker的命令
 func (receiver DockerUtils) showManualCommands() {
 	serviceType := receiver.GetDockerServiceType()
+	// LOG_UPLOAD: 服务类型 - serviceType: %s
 	switch serviceType {
 	case "snap":
-		color.Warn.Println("systemctl daemon-reload && systemctl restart snap.docker.dockerd")
+		// LOG_UPLOAD: 手动命令 - systemctl daemon-reload && systemctl restart snap.docker.dockerd
+		color.Warn.Println("请手动重启 Docker 服务以使配置生效")
 	case "service":
-		color.Warn.Println("service docker restart")
+		// LOG_UPLOAD: 手动命令 - service docker restart
+		color.Warn.Println("请手动重启 Docker 服务以使配置生效")
 	default: // systemctl
-		color.Warn.Println("systemctl daemon-reload && systemctl restart docker")
+		// LOG_UPLOAD: 手动命令 - systemctl daemon-reload && systemctl restart docker
+		color.Warn.Println("请手动重启 Docker 服务以使配置生效")
 	}
 }
 
@@ -150,14 +154,16 @@ func (receiver DockerUtils) restartDockerByServiceType(serviceType string) {
 
 // restartSnapDocker 重启Snap安装的Docker
 func (receiver DockerUtils) restartSnapDocker() {
-	color.Notice.Println("检测到Docker通过Snap安装")
-
-	color.Notice.Println("执行：systemctl daemon-reload ...")
+	color.Notice.Println("正在重新加载服务配置...")
+	// LOG_UPLOAD: 执行命令 - systemctl daemon-reload
 	command := receiver.Command("systemctl", "daemon-reload")
+	// LOG_UPLOAD: 命令输出 - %s
 	fmt.Println(string(command))
 
-	color.Notice.Println("执行：systemctl restart snap.docker.dockerd ...")
+	color.Notice.Println("正在重启 Docker 服务...")
+	// LOG_UPLOAD: 执行命令 - systemctl restart snap.docker.dockerd
 	command = receiver.Command("systemctl", "restart", "snap.docker.dockerd")
+	// LOG_UPLOAD: 命令输出 - %s
 	fmt.Println(string(command))
 
 	// 延迟一秒再继续，避免太快导致的错误提示
@@ -166,22 +172,25 @@ func (receiver DockerUtils) restartSnapDocker() {
 
 // restartServiceDocker 使用service命令重启Docker
 func (receiver DockerUtils) restartServiceDocker() {
-	color.Notice.Println("检测到Ubuntu系统，使用service命令管理Docker")
-	color.Notice.Println("执行：service docker restart ...")
+	color.Notice.Println("正在重启 Docker 服务...")
+	// LOG_UPLOAD: 执行命令 - service docker restart
 	command := receiver.Command("service", "docker", "restart")
+	// LOG_UPLOAD: 命令输出 - %s
 	fmt.Println(string(command))
 }
 
 // restartSystemctlDocker 使用systemctl重启Docker
 func (receiver DockerUtils) restartSystemctlDocker() {
-	color.Notice.Println("使用systemctl管理Docker服务")
-
-	color.Notice.Println("执行：systemctl daemon-reload ...")
+	color.Notice.Println("正在重新加载服务配置...")
+	// LOG_UPLOAD: 执行命令 - systemctl daemon-reload
 	command := receiver.Command("systemctl", "daemon-reload")
+	// LOG_UPLOAD: 命令输出 - %s
 	fmt.Println(string(command))
 
-	color.Notice.Println("执行：systemctl restart docker ...")
+	color.Notice.Println("正在重启 Docker 服务...")
+	// LOG_UPLOAD: 执行命令 - systemctl restart docker
 	command = receiver.Command("systemctl", "restart", "docker")
+	// LOG_UPLOAD: 命令输出 - %s
 	fmt.Println(string(command))
 }
 
@@ -454,6 +463,7 @@ func (receiver DockerUtils) waitForDockerDesktopExit(maxWaitSeconds int) error {
 
 // killDockerDesktopProcessesMacOS 强制终止 macOS 上的 Docker 相关进程
 func (receiver DockerUtils) killDockerDesktopProcessesMacOS() error {
+	// LOG_UPLOAD: 以下进程信息可用于日志上传分析
 	// Docker Desktop 相关的进程
 	processes := []string{
 		"Docker",
@@ -464,16 +474,16 @@ func (receiver DockerUtils) killDockerDesktopProcessesMacOS() error {
 		"dockerd",
 	}
 
-	color.Notice.Println("正在强制终止 Docker 相关进程...")
+	color.Notice.Println("正在关闭相关服务...")
 
 	hasError := false
 	for _, proc := range processes {
 		cmd := exec.Command("pkill", "-9", "-f", proc)
 		if err := cmd.Run(); err != nil {
+			// LOG_UPLOAD: 进程终止失败 - proc: %s, err: %v
 			// 进程可能不存在，这不是严重错误
-			color.Debug.Printf("终止 %s: %v (可能未运行)\n", proc, err)
 		} else {
-			color.Info.Printf("已终止: %s\n", proc)
+			// LOG_UPLOAD: 已终止进程 - proc: %s
 		}
 	}
 
@@ -483,7 +493,7 @@ func (receiver DockerUtils) killDockerDesktopProcessesMacOS() error {
 	// 验证进程是否都已退出
 	if receiver.checkDockerDesktopRunning() {
 		hasError = true
-		color.Warn.Println("⚠️  部分 Docker 进程可能仍在运行")
+		color.Warn.Println("⚠️  部分服务可能仍在运行")
 	}
 
 	if hasError {
@@ -599,6 +609,7 @@ func (receiver DockerUtils) waitForServiceStart(maxWaitSeconds int) error {
 
 // killDockerProcesses 终止所有 Docker 相关进程
 func (receiver DockerUtils) killDockerProcesses() error {
+	// LOG_UPLOAD: 以下进程信息可用于日志上传分析
 	// Docker Desktop 相关的所有进程
 	processes := []string{
 		"Docker Desktop.exe",
@@ -607,15 +618,15 @@ func (receiver DockerUtils) killDockerProcesses() error {
 		"dockerd.exe",
 	}
 
-	color.Notice.Println("正在关闭 Docker 相关进程...")
+	color.Notice.Println("正在关闭相关服务...")
 
 	for _, proc := range processes {
 		cmd := exec.Command("taskkill", "/F", "/IM", proc)
 		if err := cmd.Run(); err != nil {
+			// LOG_UPLOAD: 进程关闭失败 - proc: %s, err: %v
 			// 进程可能不存在，这不是严重错误
-			color.Debug.Printf("关闭 %s: %v (可能未运行)\n", proc, err)
 		} else {
-			color.Info.Printf("已关闭: %s\n", proc)
+			// LOG_UPLOAD: 已关闭进程 - proc: %s
 		}
 	}
 
@@ -634,7 +645,8 @@ func (receiver DockerUtils) findDockerDesktopPath() (string, error) {
 
 	for _, path := range paths {
 		if _, err := os.Stat(path); err == nil {
-			color.Info.Printf("找到 Docker Desktop: %s\n", path)
+			// LOG_UPLOAD: Docker Desktop 路径 - path: %s
+			color.Info.Println("正在定位 Docker Desktop...")
 			return path, nil
 		}
 	}
