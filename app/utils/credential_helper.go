@@ -67,7 +67,7 @@ func (receiver CredentialHelperUtils) TestCredentialHelper(helperPath string) er
 		return fmt.Errorf("凭据助手不可用: %v (输出: %s)", err, string(output))
 	}
 
-	color.Debug.Printf("凭据助手版本: %s\n", strings.TrimSpace(string(output)))
+	//color.Debug.Printf("凭据助手版本: %s\n", strings.TrimSpace(string(output)))
 	return nil
 }
 

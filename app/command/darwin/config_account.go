@@ -96,7 +96,7 @@ func (receiver ConfigAccount) configureWithCredentialHelper(account, password, c
 
 	// 获取凭据助手路径
 	helperPath := credHelper.GetCredentialHelperPath(credsStore)
-	color.Debug.Printf("凭据助手路径: %s\n", helperPath)
+	//color.Debug.Printf("凭据助手路径: %s\n", helperPath)
 
 	// 测试凭据助手是否可用
 	if err := credHelper.TestCredentialHelper(helperPath); err != nil {

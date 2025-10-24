@@ -142,6 +142,16 @@ function Install-1msHelper {
         
         $exitCode = $LASTEXITCODE
         
+        # Wait for user input before exit to prevent window from closing
+        Write-Output ""
+        Write-ColorOutput Green "[i] 按任意键退出..."
+        try {
+            $null = $host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+        } catch {
+            # Fallback if ReadKey is not available
+            Read-Host "按回车键退出"
+        }
+        
         # Cleanup temporary files (optional)
         # Set-Location $env:TEMP
         # Remove-Item -Path $TEMP_DIR -Recurse -Force
