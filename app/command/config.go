@@ -22,12 +22,12 @@ func (receiver Config) GetUse() string {
 
 // GetShort 返回命令简短描述
 func (receiver Config) GetShort() string {
-	return "一键配置毫秒镜像（推荐）"
+	return "一键配置Docker镜像加速（推荐）"
 }
 
 // GetLong 返回命令详细描述
 func (receiver Config) GetLong() string {
-	return `一键配置毫秒镜像（推荐新用户使用）
+	return `一键配置Docker镜像加速（推荐新用户使用）
 
 此命令将依次执行：
 1. 配置Docker镜像加速设置
