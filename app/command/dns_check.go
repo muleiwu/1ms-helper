@@ -23,7 +23,7 @@ type DNSCheck struct{}
 
 // GetUse 返回命令使用标识符
 func (receiver DNSCheck) GetUse() string {
-	return "dns:check"
+	return "check:dns"
 }
 
 // GetShort 返回命令简短描述
@@ -48,7 +48,7 @@ func (receiver DNSCheck) GetLong() string {
 • 提供详细的修复建议
 
 使用示例：
-  1ms-helper dns:check`
+  1ms-helper check:dns`
 }
 
 // Run 执行DNS检查和修复命令

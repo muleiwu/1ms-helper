@@ -1,0 +1,366 @@
+package linux
+
+import (
+	"encoding/base64"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/gookit/color"
+	"github.com/muleiwu/axon"
+	"github.com/spf13/cobra"
+	"mliev.com/1ms-helper/app/utils"
+)
+
+type ConfigContainerd struct{}
+
+// RegistryConfig 仓库配置
+type RegistryConfig struct {
+	Name      string // 仓库名称，如 docker.io
+	Server    string // 服务器地址
+	MirrorURL string // 镜像加速地址
+	IsFree    bool   // 是否免费
+	DirName   string // 目录名称（用于 certs.d）
+}
+
+// 所有支持的仓库配置
+var registryConfigs = []RegistryConfig{
+	{Name: "docker.io", Server: "https://registry-1.docker.io", MirrorURL: "https://docker.1ms.run", IsFree: true, DirName: "docker.io"},
+	{Name: "ghcr.io", Server: "https://ghcr.io", MirrorURL: "https://ghcr.1ms.run", IsFree: true, DirName: "ghcr.io"},
+	{Name: "gcr.io", Server: "https://gcr.io", MirrorURL: "https://gcr.1ms.run", IsFree: false, DirName: "gcr.io"},
+	{Name: "registry.k8s.io", Server: "https://registry.k8s.io", MirrorURL: "https://k8s.1ms.run", IsFree: false, DirName: "registry.k8s.io"},
+	{Name: "nvcr.io", Server: "https://nvcr.io", MirrorURL: "https://nvcr.1ms.run", IsFree: false, DirName: "nvcr.io"},
+	{Name: "quay.io", Server: "https://quay.io", MirrorURL: "https://quay.1ms.run", IsFree: false, DirName: "quay.io"},
+	{Name: "mcr.microsoft.com", Server: "https://mcr.microsoft.com", MirrorURL: "https://mcr.1ms.run", IsFree: false, DirName: "mcr.microsoft.com"},
+	{Name: "docker.elastic.co", Server: "https://docker.elastic.co", MirrorURL: "https://elastic.1ms.run", IsFree: false, DirName: "docker.elastic.co"},
+}
+
+func (receiver ConfigContainerd) Run(cmd *cobra.Command, args []string) {
+	receiver.RunInternal(cmd, args)
+}
+
+// RunInternal 内部执行方法
+func (receiver ConfigContainerd) RunInternal(cmd *cobra.Command, args []string) {
+	color.Info.Println("🚀 开始配置 Containerd 镜像加速...")
+
+	// 检测Containerd版本
+	containerdUtils := utils.ContainerdUtils{}
+	version, err := containerdUtils.GetContainerdVersion()
+	if err != nil {
+		color.Error.Printf("获取Containerd版本失败: %v\n", err)
+		color.Warn.Println("提示: 请确保以root权限运行此命令")
+		return
+	}
+
+	color.Success.Printf("检测到 Containerd 版本: %s\n", version)
+
+	// 判断版本
+	isModern := containerdUtils.IsVersionGTE(version, "1.5.0")
+	if isModern {
+		color.Info.Println("将使用新版配置方式（hosts.toml）")
+		color.Comment.Println("提示: Containerd >= 1.5 支持热加载，配置后30秒内自动生效")
+	} else {
+		color.Info.Println("将使用旧版配置方式（config.toml mirrors）")
+		color.Comment.Println("提示: 配置完成后需要重启 containerd 服务")
+	}
+
+	// 询问是否配置免费镜像
+	configureFree := axon.Confirm("是否配置免费镜像加速（docker.io, ghcr.io）？", true)
+
+	// 询问是否配置付费镜像
+	configurePaid := axon.Confirm("是否配置付费镜像加速（gcr.io, k8s.io, nvcr.io等）？", false)
+
+	// 如果都不配置，退出
+	if !configureFree && !configurePaid {
+		color.Warn.Println("未选择任何配置项，退出")
+		return
+	}
+
+	// 获取认证密钥（如果需要配置付费镜像）
+	var secret string
+	if configurePaid {
+		// 确认账号
+		hasAccount := axon.Confirm("<warn>您确认已经在毫秒镜像注册账号?</>", true)
+		if !hasAccount {
+			color.Error.Println("请先注册账号，网址：https://1ms.run")
+			return
+		}
+
+		// 执行认证流程
+		authUtils := utils.AuthUtils{}
+		deviceInfo := "Linux-Containerd"
+		secret, err = authUtils.AuthenticateAndGetSecret(deviceInfo)
+		if err != nil {
+			color.Error.Printf("认证失败: %v\n", err)
+			return
+		}
+		color.Success.Println("认证成功！")
+	}
+
+	// 收集要配置的仓库
+	var registriesToConfig []RegistryConfig
+
+	// 添加免费镜像
+	if configureFree {
+		for _, reg := range registryConfigs {
+			if reg.IsFree {
+				registriesToConfig = append(registriesToConfig, reg)
+			}
+		}
+	}
+
+	// 添加付费镜像（让用户选择）
+	if configurePaid {
+		color.Info.Println("\n请选择要配置的付费镜像仓库：")
+		for _, reg := range registryConfigs {
+			if !reg.IsFree {
+				shouldConfig := axon.Confirm(fmt.Sprintf("是否加速 %s ？", reg.Name), true)
+				if shouldConfig {
+					registriesToConfig = append(registriesToConfig, reg)
+				}
+			}
+		}
+	}
+
+	if len(registriesToConfig) == 0 {
+		color.Warn.Println("未选择任何仓库，退出")
+		return
+	}
+
+	// 根据版本执行不同的配置
+	if isModern {
+		err = receiver.configureModern(registriesToConfig, secret)
+	} else {
+		err = receiver.configureLegacy(registriesToConfig, secret)
+	}
+
+	if err != nil {
+		color.Error.Printf("配置失败: %v\n", err)
+		return
+	}
+
+	color.Success.Println("\n✅ 配置完成！")
+
+	// 提供测试建议
+	color.Info.Println("\n验证配置：")
+	if configureFree {
+		color.Comment.Println("  crictl pull docker.io/library/redis:7-alpine")
+	}
+	if configurePaid {
+		color.Comment.Println("  crictl pull registry.k8s.io/pause:3.9")
+	}
+}
+
+// configureModern 配置新版本（>= 1.5）使用 hosts.toml
+func (receiver ConfigContainerd) configureModern(registries []RegistryConfig, secret string) error {
+	color.Info.Println("\n📝 开始配置 hosts.toml...")
+
+	// 配置文件路径
+	configPath := "/etc/containerd/config.toml"
+	certsDir := "/etc/containerd/certs.d"
+
+	// 1. 检查并确保 config.toml 中有 config_path 配置
+	if err := receiver.ensureConfigPath(configPath, certsDir); err != nil {
+		return fmt.Errorf("配置 config_path 失败: %v", err)
+	}
+
+	// 2. 创建 certs.d 目录
+	if err := os.MkdirAll(certsDir, 0755); err != nil {
+		return fmt.Errorf("创建目录 %s 失败: %v", certsDir, err)
+	}
+
+	// 3. 为每个仓库创建 hosts.toml
+	for _, reg := range registries {
+		registryDir := filepath.Join(certsDir, reg.DirName)
+		if err := os.MkdirAll(registryDir, 0755); err != nil {
+			return fmt.Errorf("创建目录 %s 失败: %v", registryDir, err)
+		}
+
+		hostsFile := filepath.Join(registryDir, "hosts.toml")
+		content := receiver.generateHostsToml(reg, secret)
+
+		if err := os.WriteFile(hostsFile, []byte(content), 0644); err != nil {
+			return fmt.Errorf("写入文件 %s 失败: %v", hostsFile, err)
+		}
+
+		color.Success.Printf("  ✓ 配置 %s\n", reg.Name)
+	}
+
+	color.Info.Println("\n提示: 配置将在30秒内自动生效（无需重启服务）")
+	return nil
+}
+
+// configureLegacy 配置旧版本（< 1.5）使用 config.toml mirrors
+func (receiver ConfigContainerd) configureLegacy(registries []RegistryConfig, secret string) error {
+	color.Info.Println("\n📝 开始配置 config.toml mirrors...")
+
+	configPath := "/etc/containerd/config.toml"
+
+	// 读取现有配置
+	content, err := os.ReadFile(configPath)
+	if err != nil {
+		// 如果文件不存在，创建基础配置
+		if os.IsNotExist(err) {
+			content = []byte(receiver.generateDefaultConfig())
+		} else {
+			return fmt.Errorf("读取配置文件失败: %v", err)
+		}
+	}
+
+	// 备份原配置
+	backupPath := configPath + ".backup"
+	if err := os.WriteFile(backupPath, content, 0644); err != nil {
+		color.Warn.Printf("备份配置文件失败: %v\n", err)
+	} else {
+		color.Info.Printf("已备份原配置到: %s\n", backupPath)
+	}
+
+	// 解析并修改配置
+	configStr := string(content)
+
+	// 确保有 registry.mirrors 段
+	if !strings.Contains(configStr, "[plugins.\"io.containerd.grpc.v1.cri\".registry.mirrors]") {
+		// 添加 mirrors 段
+		if strings.Contains(configStr, "[plugins.\"io.containerd.grpc.v1.cri\".registry]") {
+			// 在 registry 段后添加
+			configStr = strings.Replace(configStr,
+				"[plugins.\"io.containerd.grpc.v1.cri\".registry]",
+				"[plugins.\"io.containerd.grpc.v1.cri\".registry]\n  [plugins.\"io.containerd.grpc.v1.cri\".registry.mirrors]",
+				1)
+		} else {
+			// 在文件末尾添加
+			configStr += "\n\n[plugins.\"io.containerd.grpc.v1.cri\".registry]\n  [plugins.\"io.containerd.grpc.v1.cri\".registry.mirrors]\n"
+		}
+	}
+
+	// 为每个仓库添加镜像配置
+	for _, reg := range registries {
+		mirrorSection := fmt.Sprintf("\n    [plugins.\"io.containerd.grpc.v1.cri\".registry.mirrors.\"%s\"]\n      endpoint = [\"%s\"]",
+			reg.Name, reg.MirrorURL)
+
+		// 检查是否已存在该仓库的配置
+		mirrorKey := fmt.Sprintf("[plugins.\"io.containerd.grpc.v1.cri\".registry.mirrors.\"%s\"]", reg.Name)
+		if strings.Contains(configStr, mirrorKey) {
+			color.Warn.Printf("  ! %s 已存在配置，跳过\n", reg.Name)
+			continue
+		}
+
+		// 在 mirrors 段后添加
+		configStr = strings.Replace(configStr,
+			"[plugins.\"io.containerd.grpc.v1.cri\".registry.mirrors]",
+			"[plugins.\"io.containerd.grpc.v1.cri\".registry.mirrors]"+mirrorSection,
+			1)
+
+		color.Success.Printf("  ✓ 配置 %s\n", reg.Name)
+	}
+
+	// 写回配置文件
+	if err := os.WriteFile(configPath, []byte(configStr), 0644); err != nil {
+		return fmt.Errorf("写入配置文件失败: %v", err)
+	}
+
+	// 重启服务
+	color.Info.Println("\n正在重启 containerd 服务...")
+	containerdUtils := utils.ContainerdUtils{}
+	if err := containerdUtils.RestartContainerd(); err != nil {
+		color.Error.Printf("重启服务失败: %v\n", err)
+		color.Warn.Println("请手动执行: sudo systemctl restart containerd")
+		return err
+	}
+
+	return nil
+}
+
+// generateHostsToml 生成 hosts.toml 内容
+func (receiver ConfigContainerd) generateHostsToml(reg RegistryConfig, secret string) string {
+	var sb strings.Builder
+
+	// 写入 server 配置
+	sb.WriteString(fmt.Sprintf("server = \"%s\"\n\n", reg.Server))
+
+	// 写入镜像配置
+	sb.WriteString(fmt.Sprintf("[host.\"%s\"]\n", reg.MirrorURL))
+	sb.WriteString("  capabilities = [\"pull\", \"resolve\"]\n")
+
+	// 如果有认证信息（付费镜像），添加 header
+	if !reg.IsFree && secret != "" {
+		auth := base64.StdEncoding.EncodeToString([]byte(fmt.Sprintf("1ms:%s", secret)))
+		sb.WriteString(fmt.Sprintf("  [host.\"%s\".header]\n", reg.MirrorURL))
+		sb.WriteString(fmt.Sprintf("    authorization = \"Basic %s\"\n", auth))
+	}
+
+	return sb.String()
+}
+
+// ensureConfigPath 确保 config.toml 中有 config_path 配置
+func (receiver ConfigContainerd) ensureConfigPath(configPath, certsDir string) error {
+	// 读取配置文件
+	content, err := os.ReadFile(configPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			// 如果文件不存在，创建基础配置
+			content = []byte(receiver.generateDefaultConfig())
+		} else {
+			return fmt.Errorf("读取配置文件失败: %v", err)
+		}
+	}
+
+	configStr := string(content)
+
+	// 检查是否已有 config_path 配置
+	if strings.Contains(configStr, "config_path") {
+		color.Info.Println("config_path 已配置")
+		return nil
+	}
+
+	// 备份原配置
+	backupPath := configPath + ".backup"
+	if err := os.WriteFile(backupPath, content, 0644); err != nil {
+		color.Warn.Printf("备份配置文件失败: %v\n", err)
+	} else {
+		color.Info.Printf("已备份原配置到: %s\n", backupPath)
+	}
+
+	// 添加 config_path
+	if strings.Contains(configStr, "[plugins.\"io.containerd.grpc.v1.cri\".registry]") {
+		// 在 registry 段后添加
+		configStr = strings.Replace(configStr,
+			"[plugins.\"io.containerd.grpc.v1.cri\".registry]",
+			fmt.Sprintf("[plugins.\"io.containerd.grpc.v1.cri\".registry]\n  config_path = \"%s\"", certsDir),
+			1)
+	} else {
+		// 在文件末尾添加
+		configStr += fmt.Sprintf("\n\n[plugins.\"io.containerd.grpc.v1.cri\".registry]\n  config_path = \"%s\"\n", certsDir)
+	}
+
+	// 写回配置文件
+	if err := os.WriteFile(configPath, []byte(configStr), 0644); err != nil {
+		return fmt.Errorf("写入配置文件失败: %v", err)
+	}
+
+	color.Success.Println("已添加 config_path 配置")
+
+	// 需要重启服务使 config_path 生效
+	color.Info.Println("正在重启 containerd 服务（使 config_path 生效）...")
+	containerdUtils := utils.ContainerdUtils{}
+	if err := containerdUtils.RestartContainerd(); err != nil {
+		color.Warn.Printf("重启服务失败: %v\n", err)
+		color.Warn.Println("请手动执行: sudo systemctl restart containerd")
+	}
+
+	return nil
+}
+
+// generateDefaultConfig 生成默认的 containerd 配置
+func (receiver ConfigContainerd) generateDefaultConfig() string {
+	return `# Containerd配置文件
+# 由 1ms-helper 自动生成
+
+version = 2
+
+[plugins."io.containerd.grpc.v1.cri"]
+  [plugins."io.containerd.grpc.v1.cri".registry]
+    config_path = "/etc/containerd/certs.d"
+`
+}

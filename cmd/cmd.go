@@ -26,17 +26,20 @@ var rootCmd = &cobra.Command{
 	Short: "毫秒镜像助手工具",
 	Long: `1ms-helper - 毫秒镜像助手工具
 
-这个工具能帮您快速完成Docker镜像加速配置，包括：
+这个工具能帮您快速完成Docker和Containerd镜像加速配置，包括：
+• 支持Docker和Containerd容器运行时
 • 检查与毫秒镜像的连接状态
 • 配置毫秒镜像账号和认证信息  
 • 配置多种镜像仓库的加速地址
 • 移除已配置的镜像加速设置
 
 使用示例：
-  1ms-helper check              # 检查连接状态
-  1ms-helper config:account     # 配置账号
-  1ms-helper config:mirror      # 配置镜像加速
-  1ms-helper config             # 一键配置（推荐）
+  1ms-helper config                    # 交互式配置（推荐）
+  1ms-helper config:docker             # Docker一键配置
+  1ms-helper config:docker:account     # 配置Docker账号
+  1ms-helper config:docker:mirror      # 配置Docker镜像
+  1ms-helper config:containerd         # 配置Containerd镜像
+  1ms-helper check                     # 检查连接状态
 
 更多信息请访问：https://1ms.run`,
 	Run: func(cmd *cobra.Command, args []string) {

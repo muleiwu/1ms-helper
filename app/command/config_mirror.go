@@ -15,15 +15,15 @@ import (
 type ConfigMirror struct{}
 
 func (receiver ConfigMirror) GetUse() string {
-	return "config:mirror"
+	return "config:docker:mirror"
 }
 
 func (receiver ConfigMirror) GetShort() string {
-	return "快速配置毫秒镜像为您的镜像仓库首选"
+	return "配置Docker镜像加速"
 }
 
 func (receiver ConfigMirror) GetLong() string {
-	return "快速配置毫秒镜像为您的镜像仓库首选"
+	return "配置Docker镜像加速"
 }
 
 func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {

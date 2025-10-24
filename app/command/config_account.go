@@ -15,11 +15,11 @@ import (
 type ConfigAccount struct{}
 
 func (receiver ConfigAccount) GetUse() string {
-	return "config:account"
+	return "config:docker:account"
 }
 
 func (receiver ConfigAccount) GetShort() string {
-	return "配置毫秒镜像账号"
+	return "配置Docker账号"
 }
 
 func (receiver ConfigAccount) GetLong() string {

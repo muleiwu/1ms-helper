@@ -16,11 +16,11 @@ type RemoveAccount struct {
 }
 
 func (receiver RemoveAccount) GetUse() string {
-	return "remove:account"
+	return "remove:docker:account"
 }
 
 func (receiver RemoveAccount) GetShort() string {
-	return "移除毫秒镜像账号配置"
+	return "移除Docker账号配置"
 }
 
 func (receiver RemoveAccount) GetLong() string {

@@ -75,6 +75,12 @@ func (receiver DockerUtils) GetDockerServiceType() string {
 }
 
 // CheckDockerStatus 检查Docker状态
+// DetectDockerInstalled 检测Docker是否安装（仅检测安装，不检查运行状态）
+func (receiver DockerUtils) DetectDockerInstalled() bool {
+	_, err := exec.LookPath("docker")
+	return err == nil
+}
+
 func (receiver DockerUtils) CheckDockerStatus() error {
 	// 检查Docker是否安装
 	if _, err := exec.LookPath("docker"); err != nil {

@@ -16,11 +16,11 @@ type RemoveMirror struct {
 }
 
 func (receiver RemoveMirror) GetUse() string {
-	return "remove:mirror"
+	return "remove:docker:mirror"
 }
 
 func (receiver RemoveMirror) GetShort() string {
-	return "移除毫秒镜像配置"
+	return "移除Docker镜像配置"
 }
 
 func (receiver RemoveMirror) GetLong() string {

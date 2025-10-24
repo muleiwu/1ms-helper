@@ -17,7 +17,7 @@ type Config struct{}
 
 // GetUse 返回命令使用标识符
 func (receiver Config) GetUse() string {
-	return "config"
+	return "config:docker"
 }
 
 // GetShort 返回命令简短描述
@@ -36,7 +36,7 @@ func (receiver Config) GetLong() string {
 这是最便捷的配置方式，特别适合首次使用的用户。
 
 使用示例：
-  1ms-helper config`
+  1ms-helper config:docker`
 }
 
 // Run 执行一键配置命令

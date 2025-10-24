@@ -15,24 +15,20 @@ import (
 // Config 定义所有可用的命令列表
 // 新增命令时需要在此处注册
 var Config []interfaces.ICommand = []interfaces.ICommand{
-	// 一键配置命令（推荐）
-	command.Config{},
+	// 交互式配置入口
+	command.ConfigInteractive{},
 
-	// 连接检查命令
+	// Docker配置命令
+	command.Config{},        // config:docker
+	command.ConfigAccount{}, // config:docker:account
+	command.ConfigMirror{},  // config:docker:mirror
+	command.RemoveAccount{}, // remove:docker:account
+	command.RemoveMirror{},  // remove:docker:mirror
+
+	// Containerd配置命令
+	command.ConfigContainerd{}, // config:containerd
+
+	// 其他工具命令
 	command.Check{},
-
-	// DNS检查和修复命令
 	command.DNSCheck{},
-
-	// 账号配置命令
-	command.ConfigAccount{},
-
-	// 账号移除命令
-	command.RemoveAccount{},
-
-	// 镜像配置命令
-	command.ConfigMirror{},
-
-	// 镜像移除命令
-	command.RemoveMirror{},
 }
