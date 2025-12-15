@@ -64,7 +64,6 @@ func (receiver Check) checkNetworkConnectivity() error {
 		{"nvcr.1ms.run", "NVIDIA 镜像"},
 		{"mcr.1ms.run", "Microsoft 镜像"},
 		{"elastic.1ms.run", "Elastic 镜像"},
-
 		{"docker.dl.1ms.run", "毫秒镜像仓库国内下载节点"},
 		{"cdn-ws.mrs.1ms.run", "毫秒镜像统一下载服务"},
 		{"docker.mrs.1ms.run", "Docker Hub 镜像 (国内下载节点)"},

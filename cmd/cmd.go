@@ -14,6 +14,7 @@ import (
 	"github.com/muleiwu/axon"
 	"github.com/muleiwu/axon/pkg/question"
 	"github.com/spf13/cobra"
+	"mliev.com/1ms-helper/app/utils"
 	"mliev.com/1ms-helper/config"
 )
 
@@ -26,8 +27,8 @@ var rootCmd = &cobra.Command{
 	Short: "毫秒镜像助手工具",
 	Long: `1ms-helper - 毫秒镜像助手工具
 
-这个工具能帮您快速完成Docker和Containerd镜像加速配置，包括：
-• 支持Docker和Containerd容器运行时
+这个工具能帮您快速完成Docker和Kubernetes集群镜像加速配置，包括：
+• 支持Docker、Kubernetes（K8s）和K3s容器运行时
 • 检查与毫秒镜像的连接状态
 • 配置毫秒镜像账号和认证信息  
 • 配置多种镜像仓库的加速地址
@@ -38,7 +39,8 @@ var rootCmd = &cobra.Command{
   1ms-helper config:docker             # Docker一键配置
   1ms-helper config:docker:account     # 配置Docker账号
   1ms-helper config:docker:mirror      # 配置Docker镜像
-  1ms-helper config:containerd         # 配置Containerd镜像
+  1ms-helper config:k8s                # 配置Kubernetes集群镜像
+  1ms-helper config:k3s                # 配置K3s集群镜像
   1ms-helper check                     # 检查连接状态
 
 更多信息请访问：https://1ms.run`,
@@ -115,6 +117,13 @@ func (c Cmd) Execute() {
 		color.Comment.Println("\n文档中心包含详细的配置步骤和常见问题解答。")
 		color.Info.Println("\n感谢您的关注，再见！")
 		os.Exit(0)
+	}
+
+	// 权限检查和自动提权
+	privilegeUtils := utils.PrivilegeUtils{}
+	if !privilegeUtils.CheckAndElevateIfNeeded() {
+		// 用户拒绝提权或提权失败，退出程序
+		os.Exit(1)
 	}
 
 	// 禁用默认的 help 命令

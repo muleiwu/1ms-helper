@@ -25,18 +25,19 @@ func (receiver ConfigInteractive) GetUse() string {
 
 // GetShort 返回命令简短描述
 func (receiver ConfigInteractive) GetShort() string {
-	return "配置镜像加速（Docker或Containerd）"
+	return "配置镜像加速（Docker或Kubernetes）"
 }
 
 // GetLong 返回命令详细描述
 func (receiver ConfigInteractive) GetLong() string {
-	return `配置镜像加速（Docker或Containerd）
+	return `配置镜像加速（Docker或Kubernetes）
 
 此命令会检测您系统中安装的容器运行时，并提供相应的配置选项。
 
 支持的容器运行时：
 • Docker - 配置Docker镜像加速
-• Containerd - 配置Containerd镜像加速
+• Kubernetes - 配置Kubernetes集群镜像加速
+• K3s - 配置K3s集群镜像加速
 
 使用示例：
   1ms-helper config    # 交互式选择配置
@@ -50,17 +51,20 @@ func (receiver ConfigInteractive) Run(cmd *cobra.Command, args []string) {
 
 	// 检测安装的容器运行时
 	dockerUtils := utils.DockerUtils{}
-	containerdUtils := utils.ContainerdUtils{}
+	k8sUtils := utils.K8sUtils{}
+	k3sUtils := utils.K3sUtils{}
 
 	hasDocker := dockerUtils.DetectDockerInstalled()
-	hasContainerd := containerdUtils.DetectContainerdInstalled()
+	hasK8s := k8sUtils.DetectK8sInstalled()
+	hasK3s := k3sUtils.DetectK3sInstalled()
 
 	// 如果都没有安装
-	if !hasDocker && !hasContainerd {
-		color.Error.Println("\n未检测到Docker或Containerd安装")
-		color.Info.Println("请先安装Docker或Containerd后再使用此工具")
+	if !hasDocker && !hasK8s && !hasK3s {
+		color.Error.Println("\n未检测到Docker、Kubernetes或K3s安装")
+		color.Info.Println("请先安装容器运行时后再使用此工具")
 		color.Comment.Println("\nDocker安装: https://docs.docker.com/get-docker/")
-		color.Comment.Println("Containerd安装: https://containerd.io/docs/getting-started/")
+		color.Comment.Println("Kubernetes安装: https://kubernetes.io/docs/setup/")
+		color.Comment.Println("K3s安装: https://k3s.io/")
 		return
 	}
 
@@ -69,36 +73,58 @@ func (receiver ConfigInteractive) Run(cmd *cobra.Command, args []string) {
 	if hasDocker {
 		color.Success.Println("  ✓ Docker")
 	}
-	if hasContainerd {
-		color.Success.Println("  ✓ Containerd")
+	if hasK8s {
+		color.Success.Println("  ✓ Kubernetes")
+	}
+	if hasK3s {
+		color.Success.Println("  ✓ K3s")
 	}
 
 	// 如果只有一个，提示用户
-	if hasDocker && !hasContainerd {
+	if hasDocker && !hasK8s && !hasK3s {
 		color.Notice.Println("\n将为您配置 Docker 镜像加速")
 		receiver.showDockerMenu(cmd, args)
 		return
 	}
 
-	if !hasDocker && hasContainerd {
-		color.Notice.Println("\n将为您配置 Containerd 镜像加速")
-		receiver.configureContainerd(cmd, args)
+	if !hasDocker && hasK8s && !hasK3s {
+		color.Notice.Println("\n将为您配置 Kubernetes 集群镜像加速")
+		receiver.configureK8s(cmd, args)
 		return
 	}
 
-	// 两者都有，让用户选择
+	if !hasDocker && !hasK8s && hasK3s {
+		color.Notice.Println("\n将为您配置 K3s 集群镜像加速")
+		receiver.configureK3s(cmd, args)
+		return
+	}
+
+	// 多个选项，让用户选择
 	color.Info.Println("")
-	items := []question.SelectionItem{
-		{
+	var items []question.SelectionItem
+
+	if hasDocker {
+		items = append(items, question.SelectionItem{
 			Label:       "Docker",
 			Description: "配置Docker容器运行时的镜像加速",
 			Value:       "docker",
-		},
-		{
-			Label:       "Containerd",
-			Description: "配置Containerd容器运行时的镜像加速",
-			Value:       "containerd",
-		},
+		})
+	}
+
+	if hasK8s {
+		items = append(items, question.SelectionItem{
+			Label:       "Kubernetes (K8s)",
+			Description: "配置标准Kubernetes集群的镜像加速",
+			Value:       "k8s",
+		})
+	}
+
+	if hasK3s {
+		items = append(items, question.SelectionItem{
+			Label:       "K3s",
+			Description: "配置K3s轻量级集群的镜像加速",
+			Value:       "k3s",
+		})
 	}
 
 	selected := axon.Selection("请选择要配置的容器运行时：", items)
@@ -106,8 +132,10 @@ func (receiver ConfigInteractive) Run(cmd *cobra.Command, args []string) {
 	switch selected {
 	case "docker":
 		receiver.showDockerMenu(cmd, args)
-	case "containerd":
-		receiver.configureContainerd(cmd, args)
+	case "k8s":
+		receiver.configureK8s(cmd, args)
+	case "k3s":
+		receiver.configureK3s(cmd, args)
 	default:
 		color.Warn.Println("已取消配置")
 	}
@@ -168,8 +196,14 @@ func (receiver ConfigInteractive) showDockerMenu(cmd *cobra.Command, args []stri
 	}
 }
 
-// configureContainerd 配置Containerd
-func (receiver ConfigInteractive) configureContainerd(cmd *cobra.Command, args []string) {
-	color.Info.Println("\n📦 开始配置 Containerd 镜像加速")
-	linux.ConfigContainerd{}.RunInternal(cmd, args)
+// configureK8s 配置Kubernetes
+func (receiver ConfigInteractive) configureK8s(cmd *cobra.Command, args []string) {
+	color.Info.Println("\n📦 开始配置 Kubernetes 集群镜像加速")
+	linux.ConfigK8s{}.RunInternal(cmd, args)
+}
+
+// configureK3s 配置K3s
+func (receiver ConfigInteractive) configureK3s(cmd *cobra.Command, args []string) {
+	color.Info.Println("\n📦 开始配置 K3s 集群镜像加速")
+	linux.ConfigK3s{}.RunInternal(cmd, args)
 }

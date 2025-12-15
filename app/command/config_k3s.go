@@ -44,7 +44,7 @@ func (receiver ConfigK3s) Run(cmd *cobra.Command, args []string) {
 		color.Error.Println("未检测到K3s安装")
 		color.Info.Println("请先安装K3s或使用其他配置命令：")
 		color.Comment.Println("  • config:docker - 配置Docker镜像加速")
-		color.Comment.Println("  • config:containerd - 配置Containerd镜像加速")
+		color.Comment.Println("  • config:k8s - 配置Kubernetes集群镜像加速")
 		return
 	}
 

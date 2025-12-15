@@ -13,10 +13,10 @@ import (
 	"mliev.com/1ms-helper/app/utils"
 )
 
-type ConfigContainerd struct{}
+type ConfigK8s struct{}
 
-// RegistryConfig 仓库配置
-type RegistryConfig struct {
+// K8sRegistryConfig K8s仓库配置
+type K8sRegistryConfig struct {
 	Name      string // 仓库名称，如 docker.io
 	Server    string // 服务器地址
 	MirrorURL string // 镜像加速地址
@@ -24,25 +24,70 @@ type RegistryConfig struct {
 	DirName   string // 目录名称（用于 certs.d）
 }
 
-// 所有支持的仓库配置
-var registryConfigs = []RegistryConfig{
+// Kubernetes生态的仓库配置（优化顺序，K8s核心仓库优先）
+var k8sRegistryConfigs = []K8sRegistryConfig{
+	// K8s 核心仓库（高优先级）
+	{Name: "registry.k8s.io", Server: "https://registry.k8s.io", MirrorURL: "https://k8s.1ms.run", IsFree: false, DirName: "registry.k8s.io"},
+	{Name: "k8s.gcr.io", Server: "https://k8s.gcr.io", MirrorURL: "https://k8s.1ms.run", IsFree: false, DirName: "k8s.gcr.io"},
+
+	// 常用免费仓库
 	{Name: "docker.io", Server: "https://registry-1.docker.io", MirrorURL: "https://docker.1ms.run", IsFree: true, DirName: "docker.io"},
 	{Name: "ghcr.io", Server: "https://ghcr.io", MirrorURL: "https://ghcr.1ms.run", IsFree: true, DirName: "ghcr.io"},
-	{Name: "gcr.io", Server: "https://gcr.io", MirrorURL: "https://gcr.1ms.run", IsFree: false, DirName: "gcr.io"},
-	{Name: "registry.k8s.io", Server: "https://registry.k8s.io", MirrorURL: "https://k8s.1ms.run", IsFree: false, DirName: "registry.k8s.io"},
-	{Name: "nvcr.io", Server: "https://nvcr.io", MirrorURL: "https://nvcr.1ms.run", IsFree: false, DirName: "nvcr.io"},
+
+	// 常用付费仓库
 	{Name: "quay.io", Server: "https://quay.io", MirrorURL: "https://quay.1ms.run", IsFree: false, DirName: "quay.io"},
+	{Name: "gcr.io", Server: "https://gcr.io", MirrorURL: "https://gcr.1ms.run", IsFree: false, DirName: "gcr.io"},
+
+	// 云服务商仓库
+	{Name: "nvcr.io", Server: "https://nvcr.io", MirrorURL: "https://nvcr.1ms.run", IsFree: false, DirName: "nvcr.io"},
 	{Name: "mcr.microsoft.com", Server: "https://mcr.microsoft.com", MirrorURL: "https://mcr.1ms.run", IsFree: false, DirName: "mcr.microsoft.com"},
 	{Name: "docker.elastic.co", Server: "https://docker.elastic.co", MirrorURL: "https://elastic.1ms.run", IsFree: false, DirName: "docker.elastic.co"},
 }
 
-func (receiver ConfigContainerd) Run(cmd *cobra.Command, args []string) {
+func (receiver ConfigK8s) Run(cmd *cobra.Command, args []string) {
 	receiver.RunInternal(cmd, args)
 }
 
 // RunInternal 内部执行方法
-func (receiver ConfigContainerd) RunInternal(cmd *cobra.Command, args []string) {
-	color.Info.Println("🚀 开始配置 Containerd 镜像加速...")
+func (receiver ConfigK8s) RunInternal(cmd *cobra.Command, args []string) {
+	color.Info.Println("🚀 开始配置 Kubernetes 集群镜像加速...")
+
+	// 检测Kubernetes集群
+	k8sUtils := utils.K8sUtils{}
+	if !k8sUtils.DetectK8sInstalled() {
+		color.Warn.Println("\n⚠️  未检测到标准Kubernetes集群")
+		color.Info.Println("此命令适用于使用 kubeadm 创建的 Kubernetes 集群")
+		color.Comment.Println("\n如果您使用的是：")
+		color.Comment.Println("  • K3s - 请使用 'config:k3s' 命令")
+		color.Comment.Println("  • Docker Desktop - 请使用 'config:mirror' 命令")
+		color.Comment.Println("\n如果确定是 Kubernetes 集群，可以继续配置 Containerd...")
+
+		shouldContinue := axon.Confirm("是否继续配置 Containerd？", false)
+		if !shouldContinue {
+			return
+		}
+	} else {
+		// 显示集群信息
+		if version, err := k8sUtils.GetK8sVersion(); err == nil {
+			color.Success.Printf("检测到 Kubernetes 集群，版本: %s\n", version)
+		} else {
+			color.Success.Println("检测到 Kubernetes 集群")
+		}
+
+		// 检测节点角色
+		if role := k8sUtils.DetectK8sNodeRole(); role != "" {
+			color.Info.Printf("节点角色: %s\n", role)
+
+			// 如果是 Control Plane 节点，给出警告
+			if strings.Contains(strings.ToLower(role), "control-plane") || strings.Contains(strings.ToLower(role), "master") {
+				color.Warn.Println("\n⚠️  检测到这是 Control Plane 节点")
+				color.Comment.Println("重启服务可能会短暂影响集群调度，建议在维护窗口执行")
+			}
+		}
+
+		// 多节点提示
+		color.Notice.Println("\n💡 提示：如果是多节点集群，需要在每个节点上分别执行此命令")
+	}
 
 	// 检测Containerd版本
 	containerdUtils := utils.ContainerdUtils{}
@@ -69,7 +114,7 @@ func (receiver ConfigContainerd) RunInternal(cmd *cobra.Command, args []string) 
 	configureFree := axon.Confirm("是否配置免费镜像加速（docker.io, ghcr.io）？", true)
 
 	// 询问是否配置付费镜像
-	configurePaid := axon.Confirm("是否配置付费镜像加速（gcr.io, k8s.io, nvcr.io等）？", false)
+	configurePaid := axon.Confirm("是否配置付费镜像加速（registry.k8s.io, gcr.io, quay.io等）？", false)
 
 	// 如果都不配置，退出
 	if !configureFree && !configurePaid {
@@ -89,7 +134,7 @@ func (receiver ConfigContainerd) RunInternal(cmd *cobra.Command, args []string) 
 
 		// 执行认证流程
 		authUtils := utils.AuthUtils{}
-		deviceInfo := "Linux-Containerd"
+		deviceInfo := "Linux-Kubernetes"
 		secret, err = authUtils.AuthenticateAndGetSecret(deviceInfo)
 		if err != nil {
 			color.Error.Printf("认证失败: %v\n", err)
@@ -99,11 +144,11 @@ func (receiver ConfigContainerd) RunInternal(cmd *cobra.Command, args []string) 
 	}
 
 	// 收集要配置的仓库
-	var registriesToConfig []RegistryConfig
+	var registriesToConfig []K8sRegistryConfig
 
 	// 添加免费镜像
 	if configureFree {
-		for _, reg := range registryConfigs {
+		for _, reg := range k8sRegistryConfigs {
 			if reg.IsFree {
 				registriesToConfig = append(registriesToConfig, reg)
 			}
@@ -113,7 +158,7 @@ func (receiver ConfigContainerd) RunInternal(cmd *cobra.Command, args []string) 
 	// 添加付费镜像（让用户选择）
 	if configurePaid {
 		color.Info.Println("\n请选择要配置的付费镜像仓库：")
-		for _, reg := range registryConfigs {
+		for _, reg := range k8sRegistryConfigs {
 			if !reg.IsFree {
 				shouldConfig := axon.Confirm(fmt.Sprintf("是否加速 %s ？", reg.Name), true)
 				if shouldConfig {
@@ -140,7 +185,28 @@ func (receiver ConfigContainerd) RunInternal(cmd *cobra.Command, args []string) 
 		return
 	}
 
-	color.Success.Println("\n✅ 配置完成！")
+	color.Success.Println("\n✅ Containerd 配置完成！")
+
+	// 询问是否重启 kubelet
+	if k8sUtils.DetectK8sInstalled() {
+		color.Info.Println("\n重启服务建议：")
+		color.Comment.Println("  • Containerd 已配置（新版本会自动加载，旧版本已重启）")
+		color.Comment.Println("  • 建议重启 kubelet 以确保配置完全生效")
+
+		shouldRestartKubelet := axon.Confirm("\n是否重启 kubelet 服务？", true)
+		if shouldRestartKubelet {
+			color.Info.Println("\n正在重启 kubelet 服务...")
+			if err := k8sUtils.RestartKubelet(); err != nil {
+				color.Error.Printf("重启 kubelet 失败: %v\n", err)
+				color.Warn.Println("请手动执行: sudo systemctl restart kubelet")
+			} else {
+				color.Success.Println("kubelet 服务重启成功！")
+			}
+		} else {
+			color.Info.Println("\n提示：稍后可手动重启 kubelet:")
+			color.Comment.Println("  sudo systemctl restart kubelet")
+		}
+	}
 
 	// 提供测试建议
 	color.Info.Println("\n验证配置：")
@@ -150,10 +216,11 @@ func (receiver ConfigContainerd) RunInternal(cmd *cobra.Command, args []string) 
 	if configurePaid {
 		color.Comment.Println("  crictl pull registry.k8s.io/pause:3.9")
 	}
+	color.Comment.Println("\n或在集群中创建 Pod 测试镜像拉取速度")
 }
 
 // configureModern 配置新版本（>= 1.5）使用 hosts.toml
-func (receiver ConfigContainerd) configureModern(registries []RegistryConfig, secret string) error {
+func (receiver ConfigK8s) configureModern(registries []K8sRegistryConfig, secret string) error {
 	color.Info.Println("\n📝 开始配置 hosts.toml...")
 
 	// 配置文件路径
@@ -192,7 +259,7 @@ func (receiver ConfigContainerd) configureModern(registries []RegistryConfig, se
 }
 
 // configureLegacy 配置旧版本（< 1.5）使用 config.toml mirrors
-func (receiver ConfigContainerd) configureLegacy(registries []RegistryConfig, secret string) error {
+func (receiver ConfigK8s) configureLegacy(registries []K8sRegistryConfig, secret string) error {
 	color.Info.Println("\n📝 开始配置 config.toml mirrors...")
 
 	configPath := "/etc/containerd/config.toml"
@@ -273,7 +340,7 @@ func (receiver ConfigContainerd) configureLegacy(registries []RegistryConfig, se
 }
 
 // generateHostsToml 生成 hosts.toml 内容
-func (receiver ConfigContainerd) generateHostsToml(reg RegistryConfig, secret string) string {
+func (receiver ConfigK8s) generateHostsToml(reg K8sRegistryConfig, secret string) string {
 	var sb strings.Builder
 
 	// 写入 server 配置
@@ -294,7 +361,7 @@ func (receiver ConfigContainerd) generateHostsToml(reg RegistryConfig, secret st
 }
 
 // ensureConfigPath 确保 config.toml 中有 config_path 配置
-func (receiver ConfigContainerd) ensureConfigPath(configPath, certsDir string) error {
+func (receiver ConfigK8s) ensureConfigPath(configPath, certsDir string) error {
 	// 读取配置文件
 	content, err := os.ReadFile(configPath)
 	if err != nil {
@@ -353,9 +420,9 @@ func (receiver ConfigContainerd) ensureConfigPath(configPath, certsDir string) e
 }
 
 // generateDefaultConfig 生成默认的 containerd 配置
-func (receiver ConfigContainerd) generateDefaultConfig() string {
+func (receiver ConfigK8s) generateDefaultConfig() string {
 	return `# Containerd配置文件
-# 由 1ms-helper 自动生成
+# 由 1ms-helper 自动生成（用于Kubernetes集群）
 
 version = 2
 

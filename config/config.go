@@ -25,8 +25,8 @@ var Config []interfaces.ICommand = []interfaces.ICommand{
 	command.RemoveAccount{}, // remove:docker:account
 	command.RemoveMirror{},  // remove:docker:mirror
 
-	// Containerd配置命令
-	command.ConfigContainerd{}, // config:containerd
+	// Kubernetes配置命令
+	command.ConfigK8s{}, // config:k8s
 
 	// K3s配置命令
 	command.ConfigK3s{}, // config:k3s

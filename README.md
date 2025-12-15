@@ -7,7 +7,7 @@
 
 ## 📋 项目简介
 
-1ms-helper 是一个专为 [毫秒镜像（1ms.run）](https://1ms.run) 设计的命令行助手工具，旨在帮助开发者快速配置容器镜像加速服务。支持 Docker、Containerd、K3s 等多种容器运行时的一键配置。
+1ms-helper 是一个专为 [毫秒镜像（1ms.run）](https://1ms.run) 设计的命令行助手工具，旨在帮助开发者快速配置容器镜像加速服务。支持 Docker、Kubernetes（K8s）、K3s 等多种容器运行时的一键配置。
 
 ## ✨ 功能特性
 
@@ -15,7 +15,7 @@
 - 🔐 **账号管理** - 安全管理毫秒镜像账号和认证信息
 - 🌐 **多仓库支持** - 支持 Docker Hub、GitHub Container Registry、Google Container Registry 等多个镜像仓库
 - 🖥️ **跨平台兼容** - 支持 Linux、macOS、Windows 和群晖 NAS 系统
-- 🐋 **多运行时支持** - 支持 Docker、Containerd、K3s 容器运行时
+- 🐋 **多运行时支持** - 支持 Docker、Kubernetes（K8s）、K3s 容器运行时
 - ⚡ **智能检测** - 自动检测系统环境并应用最适合的配置
 - 🛡️ **连接测试** - 提供连接状态检查和问题诊断功能
 
@@ -106,11 +106,11 @@ go build -o 1ms-helper main.go
 1ms-helper remove:docker:account # 移除 Docker 账号
 1ms-helper remove:docker:mirror  # 移除 Docker 镜像配置
 
-# Containerd 相关命令
-1ms-helper config:containerd     # 配置 Containerd 镜像加速
+# Kubernetes 相关命令
+1ms-helper config:k8s           # 配置 Kubernetes 集群镜像加速
 
 # K3s 相关命令
-1ms-helper config:k3s           # 配置 K3s 镜像加速
+1ms-helper config:k3s           # 配置 K3s 集群镜像加速
 
 # DNS 检查
 1ms-helper dns:check            # 检查和修复 Docker DNS 配置
@@ -144,26 +144,78 @@ go build -o 1ms-helper main.go
 ```
 根据您的系统环境自动配置 Docker daemon 的镜像加速设置。
 
-#### Containerd 用户
+#### Kubernetes（K8s）用户
 
 ```bash
-sudo 1ms-helper config:containerd
+sudo 1ms-helper config:k8s
 ```
-- 自动检测 Containerd 版本（< 1.5 或 >= 1.5）
-- 交互式选择免费/付费镜像仓库
-- 新版本（>= 1.5）支持配置热加载，无需重启
+
+**适用场景:**
+- 使用 kubeadm 创建的标准 Kubernetes 集群
+- 需要配置镜像加速的 Control Plane 节点或 Worker 节点
+- 使用 Containerd 作为容器运行时的 K8s 集群
+
+**功能特性:**
+- 自动检测 Kubernetes 集群和节点角色
+- 支持 Containerd 新版（>= 1.5）和旧版（< 1.5）配置
+- 优先配置 K8s 核心仓库（registry.k8s.io, k8s.gcr.io）
+- 可选择性配置其他云服务商镜像仓库
+- 智能重启服务（containerd 和 kubelet）
+
+**注意事项:**
+- 需要 root 权限执行
+- 多节点集群需要在每个节点上分别运行
+- Control Plane 节点重启服务可能短暂影响集群调度
+- 建议在维护窗口执行
+
+#### Containerd 用户
+
+如果您直接使用 Containerd 作为容器运行时（非 Kubernetes 集群），可以根据您的场景选择：
+- **标准 K8s 集群**: 使用 `config:k8s`
+- **K3s 集群**: 使用 `config:k3s`
+- **其他场景**: Containerd 独立配置已整合到 K8s 配置中
 
 #### K3s 用户
 
 ```bash
 sudo 1ms-helper config:k3s
 ```
-- 自动检测节点类型（主节点/从节点）
-- 交互式选择免费/付费镜像仓库
-- 配置文件：`/etc/rancher/k3s/registries.yaml`
-- 配置完成后自动重启服务
+
+**适用场景:**
+- K3s 轻量级 Kubernetes 集群
+- 边缘计算场景
+- 资源受限环境
+
+**功能特性:**
+- 自动检测 K3s 节点类型（Server/Agent）
+- 生成 /etc/rancher/k3s/registries.yaml 配置
+- 支持免费和付费镜像仓库
+- 自动重启 K3s 服务
 
 详细说明请参考：[K3S_CONFIGURATION.md](./K3S_CONFIGURATION.md)
+
+### 交互式配置（推荐）
+
+```bash
+1ms-helper config
+```
+
+交互式配置会自动检测您系统中安装的容器运行时，并提供相应的配置选项。适合不确定使用哪个命令的用户。
+
+## 🔍 常见问题
+
+### Kubernetes vs K3s vs Docker
+
+- **Docker**: 适用于单机开发环境，使用 Docker Desktop 或 Docker Engine
+- **Kubernetes (K8s)**: 适用于使用 kubeadm 创建的标准 Kubernetes 集群
+- **K3s**: 适用于轻量级 Kubernetes 场景，如边缘计算、IoT 设备等
+
+### 如何选择命令？
+
+- 如果使用 **Docker Desktop** 或 **Docker Engine**: 使用 `config:docker`
+- 如果使用 **kubeadm 创建的 K8s 集群**: 使用 `config:k8s`
+- 如果使用 **K3s 集群**: 使用 `config:k3s`
+- 如果不确定: 使用 `config` 进行交互式配置
 
 ## 📁 项目结构
 
