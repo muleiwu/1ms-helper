@@ -192,7 +192,7 @@ sudo 1ms-helper config:k3s
 - 支持免费和付费镜像仓库
 - 自动重启 K3s 服务
 
-详细说明请参考：[K3S_CONFIGURATION.md](./K3S_CONFIGURATION.md)
+详细说明请参考：[K3S_CONFIGURATION.md](_doc/K3S_CONFIGURATION.md)
 
 ### 交互式配置（推荐）
 
