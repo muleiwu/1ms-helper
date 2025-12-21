@@ -128,24 +128,54 @@ func (receiver RemoveAccount) RunInternal(cmd *cobra.Command, args []string) {
 	color.Success.Printf("成功移除 %d 个镜像仓库账号配置\n", removedCount)
 }
 
+// writeConfig 写入配置文件，支持多路径写入
 func (receiver RemoveAccount) writeConfig(config map[string]any) error {
-	configFilePath, err := receiver.getConfigFilePath()
+	_, writePaths, err := receiver.getConfigFilePaths()
 	if err != nil {
 		return fmt.Errorf("获取配置文件路径失败: %s", err.Error())
 	}
 
-	if err := receiver.ensureDirectoryExists(configFilePath); err != nil {
-		return fmt.Errorf("创建目录失败: %s", err.Error())
-	}
-
+	// 序列化配置数据
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return fmt.Errorf("序列化配置数据失败: %s", err.Error())
 	}
 
-	err = os.WriteFile(configFilePath, data, 0644)
-	if err != nil {
-		return fmt.Errorf("写入配置文件失败: %s", err.Error())
+	// 写入所有路径
+	var writeErrors []string
+	successCount := 0
+
+	for _, path := range writePaths {
+		// 确保目录存在
+		if err := receiver.ensureDirectoryExists(path); err != nil {
+			writeErrors = append(writeErrors, fmt.Sprintf("创建目录 %s 失败: %s", filepath.Dir(path), err.Error()))
+			continue
+		}
+
+		// 写入文件
+		err = os.WriteFile(path, data, 0644)
+		if err != nil {
+			writeErrors = append(writeErrors, fmt.Sprintf("写入配置文件 %s 失败: %s", path, err.Error()))
+			continue
+		}
+
+		successCount++
+		color.Success.Printf("✓ 配置已写入: %s\n", path)
+	}
+
+	// 如果有写入错误但至少有一个成功，显示警告
+	if len(writeErrors) > 0 {
+		if successCount > 0 {
+			color.Warn.Println("部分配置文件写入失败:")
+			for _, errMsg := range writeErrors {
+				color.Warn.Printf("  - %s\n", errMsg)
+			}
+			// 至少有一个成功，不返回错误
+			return nil
+		} else {
+			// 所有写入都失败
+			return fmt.Errorf("配置文件写入失败:\n%s", strings.Join(writeErrors, "\n"))
+		}
 	}
 
 	return nil
@@ -161,109 +191,188 @@ func (receiver RemoveAccount) ensureDirectoryExists(filePath string) error {
 	return nil
 }
 
+// readConfig 读取配置文件，支持多路径读取和合并
 func (receiver RemoveAccount) readConfig() (map[string]any, error) {
-	path, err := receiver.getConfigFilePath()
+	readPaths, _, err := receiver.getConfigFilePaths()
 	if err != nil {
 		return nil, err
 	}
 
 	config := map[string]any{}
 
-	// 判断文件是否存在
-	if _, err := os.Stat(path); os.IsNotExist(err) {
+	// 如果没有需要读取的路径（两个配置都不存在），返回空配置
+	if len(readPaths) == 0 {
 		return config, nil
-	} else if err != nil {
-		return nil, fmt.Errorf("无法访问配置文件 %s: %v", path, err)
 	}
 
-	// 如果文件存在，继续读取文件内容
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("读取配置文件失败: %v", err)
-	}
+	// 读取并合并所有路径的配置
+	for i, path := range readPaths {
+		// 判断文件是否存在
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			continue
+		} else if err != nil {
+			return nil, fmt.Errorf("无法访问配置文件 %s: %v", path, err)
+		}
 
-	// 解析配置文件内容
-	if err := json.Unmarshal(data, &config); err != nil {
-		return nil, fmt.Errorf("解析配置文件失败: %v", err)
+		// 读取文件内容
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("读取配置文件 %s 失败: %v", path, err)
+		}
+
+		// 解析配置文件内容
+		var tmpConfig map[string]any
+		if err := json.Unmarshal(data, &tmpConfig); err != nil {
+			return nil, fmt.Errorf("解析配置文件 %s 失败: %v", path, err)
+		}
+
+		// 如果是第一个配置，直接使用
+		if i == 0 {
+			config = tmpConfig
+			continue
+		}
+
+		// 合并配置：以第一个配置（标准路径）为准，合并 auths
+		receiver.mergeConfig(&config, tmpConfig)
 	}
 
 	return config, nil
 }
 
-func (receiver RemoveAccount) getConfigFilePath() (string, error) {
-	// 尝试多种方法获取用户主目录
-	homeDir, err := receiver.getLinuxUserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("获取用户主目录失败: %s", err.Error())
+// mergeConfig 合并两个配置，将 src 的 auths 合并到 dst
+// 如果有相同的 registry，保留 dst 中的配置
+func (receiver RemoveAccount) mergeConfig(dst *map[string]any, src map[string]any) {
+	// 获取 dst 的 auths
+	dstAuths, dstOk := (*dst)["auths"].(map[string]any)
+	if !dstOk {
+		dstAuths = map[string]any{}
 	}
 
-	// 检测Docker安装方式并返回对应的配置文件路径
+	// 获取 src 的 auths
+	srcAuths, srcOk := src["auths"].(map[string]any)
+	if !srcOk {
+		return
+	}
+
+	// 合并 auths，dst 中不存在的 registry 从 src 中添加
+	for registry, auth := range srcAuths {
+		if _, exists := dstAuths[registry]; !exists {
+			dstAuths[registry] = auth
+			color.Debug.Printf("从备用路径合并凭据: %s\n", registry)
+		}
+	}
+
+	(*dst)["auths"] = dstAuths
+}
+
+// fileExists 检查文件是否存在
+func (receiver RemoveAccount) fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// getConfigFilePaths 获取需要处理的配置文件路径
+// 返回: (读取路径列表, 写入路径列表, error)
+func (receiver RemoveAccount) getConfigFilePaths() ([]string, []string, error) {
+	homeDir, err := receiver.getLinuxUserHomeDir()
+	if err != nil {
+		return nil, nil, fmt.Errorf("获取用户主目录失败: %s", err.Error())
+	}
+
+	standardPath := homeDir + "/.docker/config.json"
+
+	// 检测是否为 Snap Docker
 	isSnapDocker, err := utils.Utils{}.IsSnapDocker()
 	if err != nil {
 		color.Warn.Println(fmt.Sprintf("检测Snap Docker安装状态失败: %s\n提示: 这可能是因为系统不支持snap或权限不足", err.Error()))
 	}
 
-	var configPath string
-	if isSnapDocker {
-		configPath = fmt.Sprintf("%s/snap/docker/current/.docker/config.json", homeDir)
-		color.Info.Printf("检测到Snap安装的Docker，使用配置路径: %s\n", configPath)
-	} else {
-		configPath = homeDir + "/.docker/config.json"
-		color.Info.Printf("使用标准Docker配置路径: %s\n", configPath)
+	if !isSnapDocker {
+		color.Info.Printf("使用标准Docker配置路径: %s\n", standardPath)
+		return []string{standardPath}, []string{standardPath}, nil
 	}
 
-	return configPath, nil
+	snapPath := fmt.Sprintf("%s/snap/docker/current/.docker/config.json", homeDir)
+
+	standardExists := receiver.fileExists(standardPath)
+	snapExists := receiver.fileExists(snapPath)
+
+	switch {
+	case standardExists && !snapExists:
+		// 只有标准路径存在
+		color.Info.Printf("检测到Snap Docker，标准路径配置已存在: %s\n", standardPath)
+		return []string{standardPath}, []string{standardPath}, nil
+	case !standardExists && snapExists:
+		// 只有 Snap 路径存在
+		color.Info.Printf("检测到Snap Docker，Snap路径配置已存在: %s\n", snapPath)
+		return []string{snapPath}, []string{snapPath}, nil
+	case standardExists && snapExists:
+		// 两个都存在，需要合并后双写
+		color.Info.Printf("检测到Snap Docker，两个路径配置都存在，将合并配置\n")
+		color.Info.Printf("  - 标准路径: %s\n", standardPath)
+		color.Info.Printf("  - Snap路径: %s\n", snapPath)
+		return []string{standardPath, snapPath}, []string{standardPath, snapPath}, nil
+	default:
+		// 两个都不存在，双写
+		color.Info.Printf("检测到Snap Docker，配置文件不存在，将同时写入两个路径以确保兼容性\n")
+		color.Info.Printf("  - 标准路径: %s\n", standardPath)
+		color.Info.Printf("  - Snap路径: %s\n", snapPath)
+		return nil, []string{standardPath, snapPath}, nil
+	}
+}
+
+// getConfigFilePath 获取配置文件路径（已废弃，保留用于兼容性）
+// 新代码应使用 getConfigFilePaths()
+func (receiver RemoveAccount) getConfigFilePath() (string, error) {
+	readPaths, _, err := receiver.getConfigFilePaths()
+	if err != nil {
+		return "", err
+	}
+	if len(readPaths) > 0 {
+		return readPaths[0], nil
+	}
+	// 返回标准路径作为默认值
+	homeDir, err := receiver.getLinuxUserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("获取用户主目录失败: %s", err.Error())
+	}
+	return homeDir + "/.docker/config.json", nil
 }
 
 // getLinuxUserHomeDir 获取Linux用户主目录的多种方法
 func (receiver RemoveAccount) getLinuxUserHomeDir() (string, error) {
 	var homeDir string
-	var lastErr error
 
 	// 方法1: 使用环境变量 $HOME (最常用和可靠的方法)
 	if homeDir = os.Getenv("HOME"); homeDir != "" {
 		// 验证目录是否存在且可访问
 		if info, err := os.Stat(homeDir); err == nil && info.IsDir() {
 			return homeDir, nil
-		} else {
-			lastErr = fmt.Errorf("$HOME环境变量指向的目录不存在或不可访问: %s", homeDir)
 		}
 	}
 
 	// 方法2: 使用Go标准库方法
-	if homeDir, err := os.UserHomeDir(); err == nil {
+	if tmpHomeDir, err := os.UserHomeDir(); err == nil {
 		// 验证目录是否存在且可访问
-		if info, err := os.Stat(homeDir); err == nil && info.IsDir() {
-			return homeDir, nil
-		} else {
-			lastErr = fmt.Errorf("os.UserHomeDir()返回的目录不存在或不可访问: %s", homeDir)
+		if info, err := os.Stat(tmpHomeDir); err == nil && info.IsDir() {
+			return tmpHomeDir, nil
 		}
-	} else {
-		lastErr = fmt.Errorf("os.UserHomeDir()调用失败: %v", err)
 	}
 
 	// 方法3: 通过当前用户信息获取
-	if homeDir, err := receiver.getHomeDirFromUser(); err == nil {
+	if tmpHomeDir, err := receiver.getHomeDirFromUser(); err == nil {
 		// 验证目录是否存在且可访问
-		if info, err := os.Stat(homeDir); err == nil && info.IsDir() {
-			return homeDir, nil
-		} else {
-			lastErr = fmt.Errorf("用户信息获取的主目录不存在或不可访问: %s", homeDir)
+		if info, err := os.Stat(tmpHomeDir); err == nil && info.IsDir() {
+			return tmpHomeDir, nil
 		}
-	} else {
-		lastErr = fmt.Errorf("通过用户信息获取主目录失败: %v", err)
 	}
 
 	// 方法4: 通过解析/etc/passwd文件获取（最后的备用方案）
-	if homeDir, err := receiver.getHomeDirFromPasswd(); err == nil {
+	if tmpHomeDir, err := receiver.getHomeDirFromPasswd(); err == nil {
 		// 验证目录是否存在且可访问
-		if info, err := os.Stat(homeDir); err == nil && info.IsDir() {
-			return homeDir, nil
-		} else {
-			lastErr = fmt.Errorf("/etc/passwd中的主目录不存在或不可访问: %s", homeDir)
+		if info, err := os.Stat(tmpHomeDir); err == nil && info.IsDir() {
+			return tmpHomeDir, nil
 		}
-	} else {
-		lastErr = fmt.Errorf("解析/etc/passwd文件失败: %v", err)
 	}
 
 	// 所有方法都失败了，返回详细的错误信息
@@ -273,13 +382,11 @@ func (receiver RemoveAccount) getLinuxUserHomeDir() (string, error) {
 3. 系统用户信息查询
 4. 解析 /etc/passwd 文件
 
-最后一个错误: %v
-
 故障排除建议:
 - 检查 $HOME 环境变量是否正确设置: echo $HOME
 - 确认当前用户有权限访问主目录
 - 检查文件系统是否正常挂载
-- 确认系统用户配置正常: id $(whoami)`, lastErr)
+- 确认系统用户配置正常: id $(whoami)`)
 }
 
 // getHomeDirFromUser 通过系统用户信息获取主目录
