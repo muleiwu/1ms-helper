@@ -3,6 +3,7 @@ module mliev.com/1ms-helper
 go 1.25.0
 
 require (
+	github.com/BurntSushi/toml v1.4.0
 	github.com/go-resty/resty/v2 v2.16.5
 	github.com/gookit/color v1.6.0
 	github.com/muleiwu/axon v1.0.3

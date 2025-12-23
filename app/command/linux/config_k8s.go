@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/BurntSushi/toml"
 	"github.com/gookit/color"
 	"github.com/muleiwu/axon"
 	"github.com/spf13/cobra"
@@ -225,10 +226,11 @@ func (receiver ConfigK8s) configureModern(registries []K8sRegistryConfig, secret
 
 	// 配置文件路径
 	configPath := "/etc/containerd/config.toml"
-	certsDir := "/etc/containerd/certs.d"
+	defaultCertsDir := "/etc/containerd/certs.d"
 
-	// 1. 检查并确保 config.toml 中有 config_path 配置
-	if err := receiver.ensureConfigPath(configPath, certsDir); err != nil {
+	// 1. 检查并确保 config.toml 中有 config_path 配置，返回实际使用的路径
+	certsDir, err := receiver.ensureConfigPath(configPath, defaultCertsDir)
+	if err != nil {
 		return fmt.Errorf("配置 config_path 失败: %v", err)
 	}
 
@@ -360,8 +362,40 @@ func (receiver ConfigK8s) generateHostsToml(reg K8sRegistryConfig, secret string
 	return sb.String()
 }
 
-// ensureConfigPath 确保 config.toml 中有 config_path 配置
-func (receiver ConfigK8s) ensureConfigPath(configPath, certsDir string) error {
+// extractConfigPath 从 containerd 配置中提取 config_path 值
+func (receiver ConfigK8s) extractConfigPath(configPath string) (string, error) {
+	content, err := os.ReadFile(configPath)
+	if err != nil {
+		return "", err
+	}
+
+	var config map[string]interface{}
+	if _, err := toml.Decode(string(content), &config); err != nil {
+		return "", err
+	}
+
+	// 导航到 plugins."io.containerd.grpc.v1.cri".registry.config_path
+	plugins, ok := config["plugins"].(map[string]interface{})
+	if !ok {
+		return "", nil
+	}
+	cri, ok := plugins["io.containerd.grpc.v1.cri"].(map[string]interface{})
+	if !ok {
+		return "", nil
+	}
+	registry, ok := cri["registry"].(map[string]interface{})
+	if !ok {
+		return "", nil
+	}
+	configPathValue, ok := registry["config_path"].(string)
+	if !ok {
+		return "", nil
+	}
+	return configPathValue, nil
+}
+
+// ensureConfigPath 确保 config.toml 中有 config_path 配置，返回实际使用的路径
+func (receiver ConfigK8s) ensureConfigPath(configPath, defaultCertsDir string) (string, error) {
 	// 读取配置文件
 	content, err := os.ReadFile(configPath)
 	if err != nil {
@@ -369,17 +403,31 @@ func (receiver ConfigK8s) ensureConfigPath(configPath, certsDir string) error {
 			// 如果文件不存在，创建基础配置
 			content = []byte(receiver.generateDefaultConfig())
 		} else {
-			return fmt.Errorf("读取配置文件失败: %v", err)
+			return "", fmt.Errorf("读取配置文件失败: %v", err)
 		}
 	}
 
 	configStr := string(content)
 
-	// 检查是否已有 config_path 配置
-	if strings.Contains(configStr, "config_path") {
-		color.Info.Println("config_path 已配置")
-		return nil
+	// 尝试从配置文件中提取已配置的 config_path
+	existingPath, _ := receiver.extractConfigPath(configPath)
+	if existingPath != "" {
+		existingPath = strings.TrimSpace(existingPath)
+		// 检查目录是否存在
+		if info, statErr := os.Stat(existingPath); statErr == nil && info.IsDir() {
+			color.Success.Printf("config_path 已配置: %s\n", existingPath)
+			return existingPath, nil
+		} else if os.IsNotExist(statErr) {
+			// 目录不存在，自动创建
+			color.Warn.Printf("config_path 目录不存在: %s，将自动创建\n", existingPath)
+			if mkErr := os.MkdirAll(existingPath, 0755); mkErr != nil {
+				return "", fmt.Errorf("创建目录 %s 失败: %v", existingPath, mkErr)
+			}
+			color.Success.Printf("已创建目录: %s\n", existingPath)
+			return existingPath, nil
+		}
 	}
+	// 如果 config_path 为空或解析失败，继续执行后续配置逻辑
 
 	// 备份原配置
 	backupPath := configPath + ".backup"
@@ -389,24 +437,24 @@ func (receiver ConfigK8s) ensureConfigPath(configPath, certsDir string) error {
 		color.Info.Printf("已备份原配置到: %s\n", backupPath)
 	}
 
-	// 添加 config_path
+	// 添加 config_path（使用默认路径）
 	if strings.Contains(configStr, "[plugins.\"io.containerd.grpc.v1.cri\".registry]") {
 		// 在 registry 段后添加
 		configStr = strings.Replace(configStr,
 			"[plugins.\"io.containerd.grpc.v1.cri\".registry]",
-			fmt.Sprintf("[plugins.\"io.containerd.grpc.v1.cri\".registry]\n  config_path = \"%s\"", certsDir),
+			fmt.Sprintf("[plugins.\"io.containerd.grpc.v1.cri\".registry]\n  config_path = \"%s\"", defaultCertsDir),
 			1)
 	} else {
 		// 在文件末尾添加
-		configStr += fmt.Sprintf("\n\n[plugins.\"io.containerd.grpc.v1.cri\".registry]\n  config_path = \"%s\"\n", certsDir)
+		configStr += fmt.Sprintf("\n\n[plugins.\"io.containerd.grpc.v1.cri\".registry]\n  config_path = \"%s\"\n", defaultCertsDir)
 	}
 
 	// 写回配置文件
 	if err := os.WriteFile(configPath, []byte(configStr), 0644); err != nil {
-		return fmt.Errorf("写入配置文件失败: %v", err)
+		return "", fmt.Errorf("写入配置文件失败: %v", err)
 	}
 
-	color.Success.Println("已添加 config_path 配置")
+	color.Success.Printf("已添加 config_path 配置: %s\n", defaultCertsDir)
 
 	// 需要重启服务使 config_path 生效
 	color.Info.Println("正在重启 containerd 服务（使 config_path 生效）...")
@@ -416,7 +464,7 @@ func (receiver ConfigK8s) ensureConfigPath(configPath, certsDir string) error {
 		color.Warn.Println("请手动执行: sudo systemctl restart containerd")
 	}
 
-	return nil
+	return defaultCertsDir, nil
 }
 
 // generateDefaultConfig 生成默认的 containerd 配置
