@@ -53,3 +53,4 @@ checksums.txt
 # 测试覆盖率
 coverage.txt
 coverage.html
+/.kiro/

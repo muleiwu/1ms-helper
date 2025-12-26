@@ -25,6 +25,13 @@ var Config []interfaces.ICommand = []interfaces.ICommand{
 	command.RemoveAccount{}, // remove:docker:account
 	command.RemoveMirror{},  // remove:docker:mirror
 
+	// Podman配置命令
+	command.ConfigPodman{},        // config:podman
+	command.ConfigPodmanAccount{}, // config:podman:account
+	command.ConfigPodmanMirror{},  // config:podman:mirror
+	command.RemovePodmanAccount{}, // remove:podman:account
+	command.RemovePodmanMirror{},  // remove:podman:mirror
+
 	// Kubernetes配置命令
 	command.ConfigK8s{}, // config:k8s
 
