@@ -42,7 +42,11 @@ func (receiver ConfigInteractive) GetLong() string {
 使用示例：
   1ms-helper config    # 交互式选择配置
 
-更多信息请访问：https://1ms.run`
+更多信息请访问：https://1ms.run
+
+源代码与安全审计：
+  如需查看本工具源代码或进行安全审计，可访问仓库地址：
+  https://cnb.cool/mliev/1ms.run/1ms-helper`
 }
 
 // Run 执行交互式配置命令

@@ -43,7 +43,11 @@ var rootCmd = &cobra.Command{
   1ms-helper config:k3s                # 配置K3s集群镜像
   1ms-helper check                     # 检查连接状态
 
-更多信息请访问：https://1ms.run`,
+更多信息请访问：https://1ms.run
+
+源代码与安全审计：
+  如需查看本工具源代码或进行安全审计，可访问仓库地址：
+  https://cnb.cool/mliev/1ms.run/1ms-helper`,
 	Run: func(cmd *cobra.Command, args []string) {
 		// 如果没有提供子命令，显示命令选择菜单
 		color.Info.Println("欢迎使用毫秒镜像配置助手，如果使用有问题请联系我们QQ群：1037364653")
@@ -59,6 +63,9 @@ func showDisclaimer() bool {
 	color.Warn.Println("==============================================")
 	color.Comment.Println("本工具按原样提供，使用者需自行承担风险。")
 	color.Comment.Println("开发者不对因使用本工具而产生的任何直接或间接损失负责。")
+	color.Comment.Println("")
+	color.Comment.Println("如需查看本工具源代码或进行安全审计，可访问：")
+	color.Cyan.Println("  https://cnb.cool/mliev/1ms.run/1ms-helper")
 	color.Warn.Println("==============================================\n")
 
 	// 使用 axon 库的确认对话框，默认值为 false，要求用户主动确认
