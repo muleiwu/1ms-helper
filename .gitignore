@@ -54,3 +54,5 @@ checksums.txt
 coverage.txt
 coverage.html
 /.kiro/
+/CLAUDE.md
+/.claude/
