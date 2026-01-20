@@ -32,6 +32,13 @@ func (receiver ConfigMirror) Run(cmd *cobra.Command, args []string) {
 
 // RunInternal 内部执行方法，跳过Docker检查（用于Config命令调用）
 func (receiver ConfigMirror) RunInternal(cmd *cobra.Command, args []string) {
+	// 检查Docker代理设置
+	dockerUtils := utils.DockerUtils{}
+	if !dockerUtils.WarnIfProxyConfigured() {
+		color.Warn.Println("操作已取消")
+		return
+	}
+
 	path, err := receiver.getConfigFilePath()
 	if err != nil {
 		color.Errorln("文件不存在，路径：%s", path)

@@ -770,3 +770,80 @@ func (receiver DockerUtils) waitForDockerReady() {
 	color.Notice.Println("请手动检查 Docker Desktop 是否正常运行")
 	color.Notice.Println("您可以执行 'docker info' 来验证 Docker 服务状态")
 }
+
+// CheckDockerProxySettings 检查Docker代理设置
+// 返回: httpProxy, httpsProxy, noProxy, error
+func (receiver DockerUtils) CheckDockerProxySettings() (string, string, string, error) {
+	// 首先检查Docker是否运行
+	if err := receiver.CheckDockerStatus(); err != nil {
+		return "", "", "", err
+	}
+
+	// 设置超时上下文
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// 使用 docker info 获取代理设置
+	// 格式化输出为: HTTPProxy||HTTPSProxy||NoProxy
+	cmd := exec.CommandContext(ctx, "docker", "info", "--format", "{{.HTTPProxy}}||{{.HTTPSProxy}}||{{.NoProxy}}")
+	output, err := cmd.Output()
+	if err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return "", "", "", fmt.Errorf("获取Docker代理设置超时")
+		}
+		return "", "", "", fmt.Errorf("无法获取Docker代理设置: %v", err)
+	}
+
+	// 解析输出
+	parts := strings.Split(strings.TrimSpace(string(output)), "||")
+	if len(parts) != 3 {
+		// 如果格式不对，返回空值但不报错
+		return "", "", "", nil
+	}
+
+	httpProxy := strings.TrimSpace(parts[0])
+	httpsProxy := strings.TrimSpace(parts[1])
+	noProxy := strings.TrimSpace(parts[2])
+
+	return httpProxy, httpsProxy, noProxy, nil
+}
+
+// WarnIfProxyConfigured 如果检测到代理配置，警告用户并请求确认
+// 返回 true 表示用户确认继续，false 表示用户取消
+func (receiver DockerUtils) WarnIfProxyConfigured() bool {
+	httpProxy, httpsProxy, noProxy, err := receiver.CheckDockerProxySettings()
+
+	if err != nil {
+		color.Warn.Printf("⚠️  检查Docker代理设置时出错: %v\n", err)
+		// 出错时询问用户是否继续
+		return axon.Confirm("是否继续执行？", true)
+	}
+
+	// 检查是否配置了代理
+	hasProxy := httpProxy != "" || httpsProxy != ""
+
+	if !hasProxy {
+		// 没有配置代理，直接返回 true
+		return true
+	}
+
+	// 显示代理配置警告
+	color.Warn.Println("\n⚠️  检测到 Docker 已配置代理设置：")
+	if httpProxy != "" {
+		color.Info.Printf("   HTTP Proxy:  %s\n", httpProxy)
+	}
+	if httpsProxy != "" {
+		color.Info.Printf("   HTTPS Proxy: %s\n", httpsProxy)
+	}
+	if noProxy != "" {
+		color.Info.Printf("   No Proxy:    %s\n", noProxy)
+	}
+
+	color.Warn.Println("\n⚠️  代理设置可能会影响镜像配置和拉取操作。")
+	color.Notice.Println("   如果您使用的是公司内网代理，建议确认代理是否能正常访问 docker.1ms.run")
+	color.Notice.Println("   如果代理无法访问 1ms.run，建议临时取消代理设置后再执行本命令。")
+	color.Info.Println()
+
+	// 询问用户是否继续
+	return axon.Confirm("是否继续执行？", false)
+}

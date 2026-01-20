@@ -75,6 +75,14 @@ func (receiver Check) Run(cmd *cobra.Command, args []string) {
 		color.Success.Println("✅ Docker配置正常")
 	}
 
+	// 检查Docker代理配置
+	if err := receiver.checkDockerProxyConfig(); err != nil {
+		color.Warn.Printf("⚠️  Docker代理配置检查: %v", err)
+		color.Info.Println()
+	} else {
+		color.Success.Println("✅ Docker代理配置检查完成")
+	}
+
 	color.Success.Println("🎉 检查完成！")
 }
 
@@ -255,6 +263,42 @@ func (receiver Check) checkDockerConfig() error {
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("Docker daemon未运行，请启动Docker服务")
 	}
+
+	return nil
+}
+
+// checkDockerProxyConfig 检查Docker代理配置
+func (receiver Check) checkDockerProxyConfig() error {
+	dockerUtils := utils.DockerUtils{}
+
+	httpProxy, httpsProxy, noProxy, err := dockerUtils.CheckDockerProxySettings()
+	if err != nil {
+		return fmt.Errorf("无法获取代理设置: %v", err)
+	}
+
+	// 检查是否配置了代理
+	hasProxy := httpProxy != "" || httpsProxy != ""
+
+	if !hasProxy {
+		color.Info.Println("未检测到Docker代理配置")
+		return nil
+	}
+
+	// 显示代理配置信息
+	color.Notice.Println("检测到Docker代理配置：")
+	if httpProxy != "" {
+		color.Info.Printf("  HTTP Proxy:  %s\n", httpProxy)
+	}
+	if httpsProxy != "" {
+		color.Info.Printf("  HTTPS Proxy: %s\n", httpsProxy)
+	}
+	if noProxy != "" {
+		color.Info.Printf("  No Proxy:    %s\n", noProxy)
+	}
+
+	// 警告用户代理可能影响操作
+	color.Warn.Println("注意：代理设置可能会影响镜像拉取操作")
+	color.Notice.Println("建议确认代理能够正常访问 docker.1ms.run")
 
 	return nil
 }
