@@ -75,7 +75,7 @@ chmod +x /usr/local/bin/1ms-helper
 
 ```bash
 # 克隆仓库
-git clone https://github.com/mliev/1ms-helper.git
+git clone https://cnb.cool/mliev/1ms.run/1ms-helper
 cd 1ms-helper
 
 # 安装依赖
@@ -263,7 +263,7 @@ sudo 1ms-helper config:k3s
 
 ```bash
 # 克隆项目
-git clone https://github.com/mliev/1ms-helper.git
+git clone https://cnb.cool/mliev/1ms.run/1ms-helper
 cd 1ms-helper
 
 # 安装依赖
@@ -298,8 +298,8 @@ goreleaser release --snapshot --clean
 
 ## 📞 支持与反馈
 
-- 🐛 **问题反馈**: [GitHub Issues](https://cnb.cool/mliev/1ms.run/1ms-helper/-/issues)
-- 💬 **功能建议**: [GitHub Discussions](https://cnb.cool/mliev/1ms.run/1ms-helper/-/issues)
+- 🐛 **问题反馈**: [Issues](https://cnb.cool/mliev/1ms.run/1ms-helper/-/issues)
+- 💬 **功能建议**: [Discussions](https://cnb.cool/mliev/1ms.run/1ms-helper/-/issues)
 - 📖 **使用文档**: [毫秒镜像文档](https://www.mliev.com/docs/1ms.run)
 - 🌐 **官方网站**: [https://1ms.run](https://1ms.run)
 
@@ -311,5 +311,5 @@ goreleaser release --snapshot --clean
 
 <div align="center">
   <p>如果这个项目对您有帮助，请给我们一个 ⭐ Star！</p>
-  <p>Made with ❤️ by <a href="https://github.com/mliev">mliev</a></p>
+  <p>Made with ❤️ by <a href="https://cnb.cool/mliev/1ms.run/1ms-helper">mliev</a></p>
 </div>
